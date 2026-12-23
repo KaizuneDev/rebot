@@ -117,6 +117,8 @@ void CSharpLanguage::init() {
 
 	GLOBAL_DEF("dotnet/project/assembly_name", "");
 #ifdef TOOLS_ENABLED
+	// Only newly created managed projects opt in through EditorNode::get_initial_settings().
+	GLOBAL_DEF("dotnet/project/prefer_csharp", false);
 	GLOBAL_DEF("dotnet/project/solution_directory", "");
 	GLOBAL_DEF(PropertyInfo(Variant::INT, "dotnet/project/assembly_reload_attempts", PROPERTY_HINT_RANGE, "1,16,1,or_greater"), 3);
 #endif

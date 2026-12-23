@@ -893,26 +893,29 @@ ScriptCreateDialog::ScriptCreateDialog() {
 	gc->add_child(memnew(Label(TTR("Language:"))));
 	gc->add_child(language_menu);
 
-	default_language = -1;
+	const bool prefer_csharp = ProjectSettings::get_singleton()->get_setting("dotnet/project/prefer_csharp", false);
+	int gdscript_index = -1;
+	int csharp_index = -1;
 	for (int i = 0; i < ScriptServer::get_language_count(); i++) {
 		String lang = ScriptServer::get_language(i)->get_name();
 		language_menu->add_item(lang);
 		if (lang == "GDScript") {
-			default_language = i;
+			gdscript_index = i;
+		} else if (lang == "C#") {
+			csharp_index = i;
 		}
 	}
+	// A remembered language takes precedence on tree entry. A project may also
+	// be opened in a build without its preferred language.
+	default_language = prefer_csharp && csharp_index >= 0 ? csharp_index : MAX(gdscript_index, 0);
 	if (ScriptServer::get_language_count() == 0) {
 		// Edge Case 1: No scripting languages exist at all.
 		get_ok_button()->set_disabled(true); // Explicitly disable the confirmation button to prevent downstream crashes.
 		language_menu->set_disabled(true);
 		language_menu->set_auto_translate_mode(AUTO_TRANSLATE_MODE_ALWAYS);
 		language_menu->add_item(TTR("No Scripting Languages Available"));
-	} else if (default_language >= 0) {
-		// Normal Case: GDScript is available, select it.
-		language_menu->select(default_language);
 	} else {
-		// Edge Case 2: Languages exist (like C#), but GDScript is disabled.
-		language_menu->select(0);
+		language_menu->select(default_language);
 	}
 
 	language_menu->connect(SceneStringName(item_selected), callable_mp(this, &ScriptCreateDialog::_language_changed));
