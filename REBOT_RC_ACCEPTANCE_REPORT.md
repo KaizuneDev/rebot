@@ -1,0 +1,3 @@
+# RC acceptance — NOT TESTED
+
+No candidate was authorized, tagged, uploaded or downloaded. The four private QA ZIPs are not candidates. No stable publication is permitted. After physics scope review, exact dependency clearance, hosted completion, isolated build comparison and trusted provenance, build the reviewed candidate. Install the independently downloaded artifacts on a clean machine, compare all published hashes, verify signer identities, exercise startup, project operations, managed export, recovery and rollback, and retain machine images, logs and sign-off. Only then evaluate a stable tag.
