@@ -8,7 +8,7 @@ import zipfile
 from pathlib import Path
 from xml.etree import ElementTree
 
-from rebot_manifest import ROOT, VERSION, digest, inventory
+from rebot_manifest import ROOT, VERSION, digest, indexed_sources, inventory
 
 PIN = "176bc52d9605cedf79a5631ca42a42716f5f6d9d"
 LOCK = ROOT / "misc/scripts/rebot_sources.lock.json"
@@ -23,7 +23,7 @@ def source_snapshot():
         raise ValueError("Incorrect physics notice")
     if PIN not in (ROOT / "misc/scripts/build_physx.ps1").read_text(encoding="utf-8"):
         raise ValueError("Unexpected PhysX build pin")
-    return {"physx": PIN, "sources": inventory()}
+    return {"physx": PIN, "sources": inventory(), "index_sha256": indexed_sources()}
 
 
 def nuget_info(name, version, cache):
@@ -91,6 +91,17 @@ def archive_inventory(folder, cache):
     components.append({"type": "library", "name": "PhysX CPU", "version": "5.7.0",
                        "externalReferences": [{"type": "vcs", "url": f"https://github.com/NVIDIA-Omniverse/PhysX/tree/{PIN}"}],
                        "licenses": [{"license": {"id": "BSD-3-Clause"}}]})
+    # The source inventory is distinct from observed archive members. Do not
+    # imply that e.g. Linux development headers ship in the Windows player.
+    for root in inventory():
+        for sub in root.get("components", []):
+            components.append({
+                "type": "library", "group": "source/" + root["name"],
+                "properties": [{"name": "rebot:evidence", "value": "vendored source, not proof of linkage"}],
+                "name": sub["name"], "version": sub["version"],
+                "externalReferences": [{"type": "website", "url": sub["upstream"]}],
+                "licenses": [{"license": {"name": sub["declared_license"]}}],
+            })
     return components
 
 

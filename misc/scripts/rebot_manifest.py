@@ -6,6 +6,7 @@ import json
 import os
 import re
 import stat
+import subprocess
 import zipfile
 from pathlib import Path
 from xml.etree import ElementTree
@@ -16,6 +17,53 @@ from package_rebot_preview import BIN, PACKAGES, ROOT, VERSION
 def digest(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def group_entries(group, section):
+    """Expand the multi-project ledgers; never label a directory as one library."""
+    if group == "linuxbsd_headers":
+        section = (ROOT / "thirdparty/linuxbsd_headers/README.md").read_text(encoding="utf-8")
+        blocks = re.split(r"^## (.+)$", section, flags=re.M)
+    else:
+        blocks = re.split(r"^- `([^`]+)`:?$", section, flags=re.M)
+    entries = []
+    for key, body in zip(blocks[1::2], blocks[2::2]):
+        homepage = re.search(r"(?:Upstream: |\* )(https?://[^\s]+)", body)
+        version = re.search(r"Version: (.+)$", body, re.M)
+        license_name = re.search(r"License: (.+)$", body, re.M)
+        if key == "X11":
+            description = "; ".join(re.findall(r"^  \* (.+)$", body, re.M))
+        elif key == "cubemap_coeffs.h" and "retrieved February 2020" in body:
+            description = "coeffs_const_8 and coeffs_quad_32, February 2020 snapshot (no release number)"
+        else:
+            description = version[1] if version else None
+        if not description or not homepage or not license_name:
+            raise ValueError(f"Incomplete nested declaration: {group}/{key}")
+        entries.append({"name": key, "version": description, "upstream": homepage[1], "declared_license": license_name[1]})
+    if not entries:
+        raise ValueError(f"Missing declarations under {group}")
+    return entries
+
+
+def indexed_sources():
+    # Git blob IDs avoid platform-dependent CRLF changes. Reject unstaged
+    # edits and untracked source files instead of attesting to different bytes.
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=ROOT)
+
+    if git("diff", "--name-only", "--", "thirdparty") or git("ls-files", "--others", "--exclude-standard", "--", "thirdparty"):
+        raise ValueError("Unstaged or untracked vendor inputs; review before inventory")
+    table = {}
+    for entry in git("ls-files", "--stage", "-z", "--", "thirdparty").split(b"\0"):
+        if not entry:
+            continue
+        info, path = entry.split(b"\t", 1)
+        if not info.endswith(b" 0"):
+            raise ValueError("Unmerged dependency")
+        parts = path.split(b"/", 2)
+        key = parts[1].decode() if len(parts) == 3 else "."
+        table.setdefault(key, hashlib.sha256()).update(entry + b"\0")
+    return {name: digest.hexdigest() for name, digest in sorted(table.items())}
 
 
 def inventory():
@@ -37,12 +85,22 @@ def inventory():
         key, _, body = entry.partition("\n")
         sections[key.strip()] = body
     components = []
-    for folder in sorted((ROOT / "thirdparty").iterdir()):
+    for folder in sorted((ROOT / "thirdparty").iterdir(), key=lambda p: p.name):
         if not folder.is_dir() or folder.name.startswith("."):
             continue
         section = sections.get(folder.name, "")
         version = re.search(r"^- Version: (.+)$", section, re.M)
         link = re.search(r"^- Upstream: (.+)$", section, re.M)
+        if folder.name in ("fonts", "linuxbsd_headers", "misc"):
+            children = group_entries(folder.name, section)
+            components.append({
+                "name": folder.name,
+                "components": children,
+                "ledger_license_labels": sorted({entry["declared_license"] for entry in children}),
+                "reported_version": "per component",
+                "upstream": "per component",
+            })
+            continue
         components.append({
             "name": folder.name,
             "upstream": link[1] if link else None,

@@ -1,4 +1,76 @@
 {
+  "index_sha256": {
+    ".": "0b9738746aa0f99df03ad69179c0e89b05c9a1b67ab12e1038a275ddd6015309",
+    "accesskit": "1b25d94fd6e297428add5fa580571fbf271f3c80b70b811122c803519654360f",
+    "amd-fsr": "c9b9f5c72c6509e35a1130efe3f3f150454c5496cecb4a850562a7968848741b",
+    "amd-fsr2": "332d95b70ed696993ef83d5993bfd5a6425dbd2620d5cba0214768cbd634ae34",
+    "angle": "05cdd79870d09df2f4b4f9e961a493fcac8e429ace0d95d1bf310a17bb115ccf",
+    "astcenc": "79e3b5007f5f78eaace740143f9696c6c23f53750ecca68c463276ec104976f5",
+    "basis_universal": "27e76ffc0ee7f08c972e9773dbe966b946d4a1f603ffde644adbefa69d7d5cca",
+    "brotli": "982967719ed15d563d6303c0d237ffecede704969ef9a98de8bb4d3895c89e28",
+    "certs": "544d7b77b618c9246eafa09b0eeed683f4f03fbf774210210270a0567dd156d1",
+    "clipper2": "66775350d719d44432c1c6a3a862fc93703e1cf3385f3b117f4a43ab32d67ce8",
+    "cvtt": "472d7726ac14a4fad3f5bde86dd643f7b8b4431e8783c8172bbb5256af1c720b",
+    "d3d12ma": "71b36a5a0a3316857466c847fc399c35543c6543e057d9217ba24ba2d3dd2649",
+    "directx_headers": "5a20fe78e1c29c768ac4e1eb5ae284efe3a58aae5f0081a2d715056eafe2d888",
+    "doctest": "a7ed5e30090d8075f8df7b873a485d51fbdc22cc5cdfbb5418a73729571ae79d",
+    "dr_libs": "f2cfe2b06142010d18a6ec26f26d9516524b71f1260222880a634663ef6f23b9",
+    "embree": "7dd6a8eb78ed44204079763ed8787903da3dd999fe38555ead3ea4a7cb39ff3d",
+    "enet": "94c2702e3ae62bc52584750a899ff8ee90cbe4113785e496292b6416964fd043",
+    "etcpak": "fd7044cc8614cd1d66105c7644546c276f1b51cb899fc016ee5e3117f7c548d8",
+    "fonts": "5f51a93408782f5449e2f62cf48c3068f7e4f5bce12b1dbb1a1e658fa5e3cc29",
+    "freetype": "f0f5549e414501f1bbe5648ee324be41c212d2a2b8fc78d97dbc589a94419df0",
+    "gamepadmotionhelpers": "c6a12ba78cd2ba8aad2a8d7f4e1f17c260696037a0b18e2e7a9cd05cb1a42246",
+    "glad": "eed390ccf01ece29e09486274447d4236905929f2674823b8f6cda69dcd0a8e2",
+    "glslang": "011ab7f2779efccfb37c3b0dea98b94191b6a97cc74d6ebcf8527aa43755d47e",
+    "graphite": "db5369228d0263c7c4f270361477b753f92656c2a9d15aa926e2b820a8d11e75",
+    "grisu2": "5f491f61a9b5099c4cf990d37a6f3c77906e4065a9c1d0537d8d0e0ba0aef6e9",
+    "harfbuzz": "2c3f8a48737364bfb6d074d48fb102a3b015bf7cd48bfd13502c18c9f3820d24",
+    "icu4c": "b0b0db2171f73318a7c527ed9b04cd6e0857f9a1880da3fd4e064a940c8e95d0",
+    "jolt_physics": "b5af557a6c374dd59a5b859e9b6f8ad127dd46881c2f707d550271ab0460a3e6",
+    "libbacktrace": "9ad0a4728a892885f1063894d01b14c8b928a64ec7ecc792c55a59cfbf0454e4",
+    "libjpeg-turbo": "686454a1f8417c3c496bad37b8338235be53aa14619dd8460347261ce43807e8",
+    "libktx": "c8aca82f787c10e02ecb5fcaf3fbcac3492b88a779e56147437e7b41c30c292d",
+    "libogg": "87b5b8c2e2338d09c77fa5f1334dc81cd28ed0ad1b75411ad2ef135dc061a268",
+    "libpng": "615c213906e2d41b2de4b5ba99bddb9f68a5365166bfccf425eab68db7fa247d",
+    "libtheora": "bb6eb1de03ca728702ecf12a044922ec16e44e80627c3b93b9590a4b8deb2a2b",
+    "libvorbis": "3662bd803c34a531e67b032c23d6487ee53d4b537d0e6b8bc2ef9ced01be0bd0",
+    "libwebp": "fbd8641553f938adf873bc27a469048b0d65d634928be0bbaa211379eb54e5f8",
+    "linuxbsd_headers": "53406613676ff284724fa01015393a8ee7aac4e026bb872f8445775acbaf853f",
+    "manifold": "1910fc16b41526c24050e0f99e2d514d7cc57793dcd6d939b94512b6a32aafbf",
+    "mbedtls": "969bc046567ed64c86c52b3bc4c85dc470a47196bc5b846387cee07446fcde6c",
+    "meshoptimizer": "fabb501750daf9a1d722a07384a2d074977856f02fb7fcf7e356583ede12aa65",
+    "metal-cpp": "c13789663664277e377389efbd2e5e0a7fd8a3fcec52b2886e24fe59c21257df",
+    "mingw-std-threads": "4721253f75c0550b629fedce2f3332cf0ab4aae44768635f9d63d297a76d16d3",
+    "miniupnpc": "f72bbf7c5942093a94db9970aafda62e8692673a0bce1a5566b4434b65d6e577",
+    "minizip": "e206a97c933715e76a1737ca8c1c3ab1be156b193ae621f18ca65155e3b2a628",
+    "misc": "b9652a34058976cd8398c387109954bcab7cf9f447ae3b67b237c23f1b00276c",
+    "msdfgen": "ea0199c48a234b8d7e053f15022b3faa859e6b030fba109ea0549566250580e7",
+    "offset_allocator": "9438c93e0849ac66614e0cb26bf5a5b0758b16cde6ce509c5fb61c07e6a0bc06",
+    "openxr": "7e06e7d22d05283e07532e32c54d8a22e1a9edf37eabbc361103fa4d2a2f8d82",
+    "pcre2": "56156e70bbfd04264c9ee72b395f4cb9c91f9cb0b2cd0bc23f7b60871beef8d2",
+    "re-spirv": "c4ae2add28a27206bdb94f2a5f88631fa97fc7842c58650d99db7e5d40854822",
+    "recastnavigation": "8f4995337730678692834e7a86a008b5c2a0fd0768a17964f9b4fe94edb8d0e5",
+    "rvo2": "33d0557c216094e4c4e91ff87a9bb4af789b77ce5dc942d6dfbec524e0b0b082",
+    "sdl": "2a1064d81ae379f342fa9e96bfb245844fd82d6c31c76f481b7e8a944a4db113",
+    "smaa": "33e0cca6b7f58e461ec9a4b07b9222819f5fbab5c006e50e0795c0c66b842adb",
+    "spirv-cross": "c7a40c40cbaa4396db7eecbe3b860359ba7a5cbf6c8c812ec84e6b8215850014",
+    "spirv-headers": "9e7fbde5a79373b02a7c3ec1db03dec8dbab6a8594552977384231a4ad05b15e",
+    "spirv-reflect": "3b79278a067e23dcd8b1378911d7de667427dd36d42c95951a37759c80ffa721",
+    "swappy-frame-pacing": "ca15bcd81b0ccf024d6fa4d25df5e0ef167926896e35b0ad0baf884fe919e49b",
+    "thorvg": "6433f84c61f738e8a33f39c44f635e453ddeb82b7b10f3ec9145a746204bda68",
+    "tinyexr": "4f471bd3dff7be62b494dfb8e378b4e39b4e2de3d37592bb87b7d6830799a661",
+    "ufbx": "56231f160c8f94449dd9dcc68d269b5767139df5c169b977f1bff63f39b3d750",
+    "vhacd": "6d570b5225f46d53b11e153e142808f156e5eb44099de885b610ec10561824fe",
+    "volk": "0b20ccc0a28a3330b49f769a6f5fb7a9ebc71797f4e594dc8809cfd8fd1d8992",
+    "vulkan": "7071723a82ce0fae6ca7810fa1752e3863269a827828e5b55495aa7c177ae498",
+    "wayland": "9d479a1e076779ff37191bd91126891ccaf392f35f0d88a498253424ad04d177",
+    "wayland-protocols": "beb1fabf1403e8758b338740f55e2481810a40a3dbd5a7e567656af058011ef3",
+    "wslay": "d2d2edb88cda6aa7a11a779bdbbfde6cbbe7b6dc5f0c8d69718b29f0049a94f7",
+    "xatlas": "ce9bdcba9df3b87c782dd5f157b471820684cbadfde84276c0685e65deb9a55c",
+    "zlib": "dcc1cb447f5b05b7094e57cc595bc2034bef026aa13bc72aab6deecdceeff79c",
+    "zstd": "db6fbaa5007b1410ad19306051290f162f1878466ccdb5fa31bc6478f53130c4"
+  },
   "physx": "176bc52d9605cedf79a5631ca42a42716f5f6d9d",
   "sources": [
     {
@@ -138,13 +210,111 @@
       "upstream": "https://github.com/wolfpld/etcpak"
     },
     {
+      "components": [
+        {
+          "declared_license": "Apache 2.0",
+          "name": "DroidSansFallback.woff2",
+          "upstream": "https://android.googlesource.com/platform/frameworks/base/+/master/data/fonts/",
+          "version": "2.31 (97be1549ce65e01584483aec6b0b40537605db4d, 2010)"
+        },
+        {
+          "declared_license": "Apache 2.0",
+          "name": "DroidSansJapanese.woff2",
+          "upstream": "https://android.googlesource.com/platform/frameworks/base/+/master/data/fonts/",
+          "version": "1.20 (3a084af2e90849aaa8beb3a610189e3399c63ea0, 2012)"
+        },
+        {
+          "declared_license": "OFL-1.1",
+          "name": "Inter*.woff2",
+          "upstream": "https://github.com/rsms/inter",
+          "version": "v4.1 (e3a3d4c57d5ecc01453a575621882a384c1995a3, 2024)"
+        },
+        {
+          "declared_license": "OFL-1.1",
+          "name": "JetBrainsMono_Regular.woff2",
+          "upstream": "https://github.com/JetBrains/JetBrainsMono",
+          "version": "2.304 (cd5227bd1f61dff3bbd6c814ceaf7ffd95e947d9, 2023)"
+        },
+        {
+          "declared_license": "OFL-1.1",
+          "name": "NotoSansBengali*.woff2",
+          "upstream": "https://github.com/notofonts/bengali",
+          "version": "3.011 (85d80394cbbbb798ca0a41c983902e6cf77be3a3, 2026)"
+        },
+        {
+          "declared_license": "OFL-1.1",
+          "name": "NotoSansDevanagari*.woff2",
+          "upstream": "https://github.com/notofonts/devanagari",
+          "version": "2.006 (bb8d2566a1708ef2dcc6396ee2eb261a18967f76, 2024)"
+        },
+        {
+          "declared_license": "OFL-1.1",
+          "name": "NotoSansGeorgian*.woff2",
+          "upstream": "https://github.com/notofonts/georgian",
+          "version": "2.005 (c02e5483c2dd63c5cf223845010ebd6e6dc56aec, 2024)"
+        },
+        {
+          "declared_license": "OFL-1.1",
+          "name": "NotoSansHebrew*.woff2",
+          "upstream": "https://github.com/notofonts/hebrew",
+          "version": "3.001 (036f3206f67caac235cf8546a7751d3440771a7e, 2024)"
+        },
+        {
+          "declared_license": "OFL-1.1",
+          "name": "NotoSansMalayalam*.woff2",
+          "upstream": "https://github.com/notofonts/malayalam",
+          "version": "2.104 (0fd65e553a6af3dc1c09ed39dfe8933e01c17b32, 2023)"
+        },
+        {
+          "declared_license": "OFL-1.1",
+          "name": "NotoSansOriya*.woff2",
+          "upstream": "https://github.com/notofonts/oriya",
+          "version": "2.006 (97abab82ec512f8a4a98c389352f194a03385ce2, 2024)"
+        },
+        {
+          "declared_license": "OFL-1.1",
+          "name": "NotoSansSinhala*.woff2",
+          "upstream": "https://github.com/notofonts/sinhala",
+          "version": "3.000 (032355e96de5bac83fd996535af3d13b1fbfeccf, 2025)"
+        },
+        {
+          "declared_license": "OFL-1.1",
+          "name": "NotoSansTamil*.woff2",
+          "upstream": "https://github.com/notofonts/tamil",
+          "version": "2.004 (f34a08d1ae3fa810581f63410296d971bdcd62dc, 2023)"
+        },
+        {
+          "declared_license": "OFL-1.1",
+          "name": "NotoSansTelugu*.woff2",
+          "upstream": "https://github.com/notofonts/telugu",
+          "version": "2.005 (e97c3409a8347d68cccd06a82a68b418c315ee0c, 2023)"
+        },
+        {
+          "declared_license": "OFL-1.1",
+          "name": "NotoSansThai*.woff2",
+          "upstream": "https://github.com/notofonts/thai",
+          "version": "2.002 (f8b482c158650260bba5d5edba9da3e8bb7185b4, 2023)"
+        },
+        {
+          "declared_license": "OFL-1.1",
+          "name": "OpenSans_SemiBold.woff2",
+          "upstream": "https://github.com/googlefonts/opensans",
+          "version": "git (bd7e37632246368c60fdcbd374dbf9bad11969b6, 2023)"
+        },
+        {
+          "declared_license": "OFL-1.1",
+          "name": "Vazirmatn*.woff2",
+          "upstream": "https://github.com/rastikerdar/vazirmatn",
+          "version": "33.003 (83629f877e8f084cc07b47030b5d3a0ff06c76ec, 2022)"
+        }
+      ],
       "ledger_license_labels": [
-        "Apache-2.0",
+        "Apache 2.0",
         "OFL-1.1"
       ],
       "name": "fonts",
-      "reported_version": null,
-      "upstream": null
+      "reported_version": "per component",
+      "upstream": "per component"
     },
     {
       "ledger_license_labels": [
@@ -283,10 +453,77 @@
       "upstream": "https://chromium.googlesource.com/webm/libwebp/"
     },
     {
-      "ledger_license_labels": [],
+      "components": [
+        {
+          "declared_license": "LGPL-2.1+",
+          "name": "ALSA",
+          "upstream": "https://www.alsa-project.org/",
+          "version": "1.1.3 (7e86c8c56fba6fd8cdb57ee97aaa731c351a8892, 2016)"
+        },
+        {
+          "declared_license": "AFL-2.1",
+          "name": "dbus",
+          "upstream": "https://www.freedesktop.org/wiki/Software/dbus/",
+          "version": "1.12.2 (Ubuntu 18.04 package `1.12.2-1ubuntu1`)"
+        },
+        {
+          "declared_license": "fontconfig",
+          "name": "fontconfig",
+          "upstream": "https://www.freedesktop.org/wiki/Software/fontconfig/",
+          "version": "2.12.6"
+        },
+        {
+          "declared_license": "MIT",
+          "name": "libdecor",
+          "upstream": "https://gitlab.freedesktop.org/libdecor/libdecor/",
+          "version": "0.2.5"
+        },
+        {
+          "declared_license": "LGPL-2.1+",
+          "name": "pulse",
+          "upstream": "http://pulseaudio.org/",
+          "version": "11.1"
+        },
+        {
+          "declared_license": "LGPL-2.1+",
+          "name": "speechd",
+          "upstream": "https://www.freebsoft.org/pub/projects/speechd/",
+          "version": "0.8.8"
+        },
+        {
+          "declared_license": "LGPL-2.1+",
+          "name": "udev",
+          "upstream": "https://www.freedesktop.org/wiki/Software/systemd/",
+          "version": "237"
+        },
+        {
+          "declared_license": "MIT",
+          "name": "wayland",
+          "upstream": "https://gitlab.freedesktop.org/wayland/wayland",
+          "version": "1.21.0 (8135e856ebd79872f886466e9cee39affb7d9ee8, 2022)"
+        },
+        {
+          "declared_license": "MIT",
+          "name": "X11",
+          "upstream": "https://x.org/wiki/",
+          "version": "Xcursor: 1.2.0; Xext: 1.3.4; Xfixes: 6.0.0; Xinerama: 1.1.4; Xi: 1.7.10; Xlib: 1.7.5; Xrandr: 1.5.2; Xrender: 0.9.10; xorgproto: 2021.5"
+        },
+        {
+          "declared_license": "MIT",
+          "name": "xkbcommon",
+          "upstream": "https://xkbcommon.org/",
+          "version": "1.4.0"
+        }
+      ],
+      "ledger_license_labels": [
+        "AFL-2.1",
+        "LGPL-2.1+",
+        "MIT",
+        "fontconfig"
+      ],
       "name": "linuxbsd_headers",
-      "reported_version": null,
-      "upstream": null
+      "reported_version": "per component",
+      "upstream": "per component"
     },
     {
       "ledger_license_labels": [
@@ -345,17 +582,117 @@
       "upstream": "https://github.com/madler/zlib"
     },
     {
+      "components": [
+        {
+          "declared_license": "MIT or Unlicense",
+          "name": "bcdec.h",
+          "upstream": "https://github.com/iOrange/bcdec",
+          "version": "git (80859ed3b7afb1c527a2a99d70c61457bea72d0c, 2026)"
+        },
+        {
+          "declared_license": "MIT",
+          "name": "cubemap_coeffs.h",
+          "upstream": "https://research.activision.com/publications/archives/fast-filtering-of-reflection-probes",
+          "version": "coeffs_const_8 and coeffs_quad_32, February 2020 snapshot (no release number)"
+        },
+        {
+          "declared_license": "MIT",
+          "name": "fastlz.{c,h}",
+          "upstream": "https://github.com/ariya/FastLZ",
+          "version": "0.5.0 (4f20f54d46f5a6dd4fae4def134933369b7602d2, 2020)"
+        },
+        {
+          "declared_license": "MIT",
+          "name": "FastNoiseLite.h",
+          "upstream": "https://github.com/Auburn/FastNoiseLite",
+          "version": "1.1.0 (ee2f4eaeaffeaa599342544b22e62cb2f9cea570, 2023)"
+        },
+        {
+          "declared_license": "BSD-3-Clause",
+          "name": "ifaddrs-android.{cc,h}",
+          "upstream": "https://chromium.googlesource.com/external/webrtc/stable/talk/+/master/base/ifaddrs-android.h",
+          "version": "git (fbb1efa61417540336cf52976d4ff4394bfa795b, 2013)"
+        },
+        {
+          "declared_license": "MIT",
+          "name": "nvapi_minimal.h",
+          "upstream": "https://download.nvidia.com/XFree86/nvapi-open-source-sdk",
+          "version": "R525"
+        },
+        {
+          "declared_license": "MIT",
+          "name": "ok_color.h",
+          "upstream": "https://github.com/bottosson/bottosson.github.io/blob/master/misc/ok_color.h",
+          "version": "git (7561fbab5c8b982020ed212aebb0b8620c44b228, 2025)"
+        },
+        {
+          "declared_license": "MIT",
+          "name": "ok_color_shader.h",
+          "upstream": "https://www.shadertoy.com/view/7sK3D1",
+          "version": "2021-09-13"
+        },
+        {
+          "declared_license": "Apache 2.0",
+          "name": "pcg.{cpp,h}",
+          "upstream": "https://www.pcg-random.org/download.html",
+          "version": "git (bc39cd76ac3d541e618606bcc6e1e5ba5e5e6aa3, 2014)"
+        },
+        {
+          "declared_license": "MIT",
+          "name": "polypartition.{cpp,h}",
+          "upstream": "https://github.com/ivanfratric/polypartition",
+          "version": "git (7bdffb428b2b19ad1c43aa44c714dcc104177e84, 2021)"
+        },
+        {
+          "declared_license": "MIT",
+          "name": "qoa.{c,h}",
+          "upstream": "https://github.com/phoboslab/qoa",
+          "version": "git (1bf9bc04673df55dc554021b768006836f69d53a, 2026)"
+        },
+        {
+          "declared_license": "Public Domain or Unlicense",
+          "name": "r128.{c,h}",
+          "upstream": "https://github.com/fahickman/r128",
+          "version": "1.6.3 (ce167b04a5935846181f7f4fc31a961561b18a79, 2026)"
+        },
+        {
+          "declared_license": "BSD-3-Clause",
+          "name": "smaz.{c,h}",
+          "upstream": "https://github.com/antirez/smaz",
+          "version": "git (2f625846a775501fb69456567409a8b12f10ea25, 2012)"
+        },
+        {
+          "declared_license": "Public Domain or MIT",
+          "name": "smolv.{cpp,h}",
+          "upstream": "https://github.com/aras-p/smol-v",
+          "version": "git (9dd54c379ac29fa148cb1b829bb939ba7381d8f4, 2024)"
+        },
+        {
+          "declared_license": "Public Domain or Unlicense or MIT",
+          "name": "stb_rect_pack.h",
+          "upstream": "https://github.com/nothings/stb",
+          "version": "1.01 (d14d46f6b44456eb88beac58cba833a4135d4c89, 2026)"
+        },
+        {
+          "declared_license": "BSD",
+          "name": "yuv2rgb.h",
+          "upstream": "http://wss.co.uk/pinknoise/yuv2rgb/",
+          "version": "003 (2011)"
+        }
+      ],
       "ledger_license_labels": [
-        "Apache-2.0",
-        "BSD-2-clause",
-        "BSD-3-clause",
-        "Expat",
-        "Unlicense",
-        "Unlicense or Expat"
+        "Apache 2.0",
+        "BSD",
+        "BSD-3-Clause",
+        "MIT",
+        "MIT or Unlicense",
+        "Public Domain or MIT",
+        "Public Domain or Unlicense",
+        "Public Domain or Unlicense or MIT"
       ],
       "name": "misc",
-      "reported_version": null,
-      "upstream": null
+      "reported_version": "per component",
+      "upstream": "per component"
     },
     {
       "ledger_license_labels": [
