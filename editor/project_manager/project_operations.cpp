@@ -116,6 +116,21 @@ Error ProjectOperations::validate_origin_folder(const String &p_path, String &r_
 	Ref<DirAccess> d = DirAccess::create(DirAccess::ACCESS_FILESYSTEM);
 
 	if (d->dir_exists(p_path) && d->file_exists(p_path.path_join("project.godot"))) {
+		Ref<ConfigFile> config;
+		config.instantiate();
+		if (config->load(p_path.path_join("project.godot")) != OK || !config->has_section_key("", "config_version")) {
+			r_err_str = TTRC("Cannot read a versioned project configuration in this folder.");
+			return ERR_FILE_CORRUPT;
+		}
+		const Variant version = config->get_value("", "config_version");
+		if (version.get_type() != Variant::INT || int(version) < 1 || int(version) > ProjectSettings::CONFIG_VERSION) {
+			r_err_str = TTRC("Unsupported project format. Open it with its original engine first.");
+			return ERR_INVALID_DATA;
+		}
+		r_err_str = vformat(TTR("%s - Project format %d"), config->get_value("application", "config/name", p_path.get_file()), int(version));
+		if (int(version) < ProjectSettings::CONFIG_VERSION) {
+			r_err_str += TTR(" - Older format. Back up before converting.");
+		}
 		return OK;
 	}
 
@@ -241,7 +256,7 @@ bool ProjectOperations::is_destination_inside_origin(const String &p_destination
 
 Error ProjectOperations::create_project(const String &p_path, const HashMap<String, Variant> &p_settings, EditorVCSInterface::VCSMetadata p_vcs_metadata) {
 	PackedStringArray project_features = ProjectSettings::get_required_features();
-	ProjectSettings::CustomMap initial_settings;
+	ProjectSettings::CustomMap initial_settings = EditorNode::get_initial_settings();
 
 	merge_project_settings(p_settings, initial_settings);
 
@@ -261,9 +276,6 @@ Error ProjectOperations::create_project(const String &p_path, const HashMap<Stri
 	project_features.sort();
 	initial_settings["application/config/features"] = project_features;
 	initial_settings["application/config/icon"] = "res://icon.svg";
-	ProjectSettings::CustomMap extra_settings = EditorNode::get_initial_settings();
-
-	merge_project_settings(extra_settings, initial_settings);
 
 	Error err = ProjectSettings::get_singleton()->save_custom(p_path.path_join("project.godot"), initial_settings, Vector<String>(), false);
 	if (err != OK) {

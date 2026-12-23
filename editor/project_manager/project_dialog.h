@@ -92,6 +92,9 @@ private:
 	VBoxContainer *destination_path_container = nullptr;
 
 	VBoxContainer *renderer_container = nullptr;
+	OptionButton *starter = nullptr;
+	Label *starter_info = nullptr;
+	CheckBox *prefer_csharp = nullptr;
 	Label *renderer_info = nullptr;
 	HBoxContainer *default_files_container = nullptr;
 	Ref<ButtonGroup> renderer_button_group;
@@ -171,6 +174,7 @@ protected:
 
 public:
 	void set_mode(Mode p_mode);
+	void set_project_template(int p_template);
 	void set_project_name(const String &p_name);
 	void set_origin_path(const String &p_path, bool p_working_on_origin = false);
 	void set_zip_title(const String &p_title);

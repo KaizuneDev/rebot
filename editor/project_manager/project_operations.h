@@ -51,6 +51,9 @@ public:
 	static bool validation_common_check(const String &p_path, String &r_err_str);
 	static bool is_destination_inside_origin(const String &p_destination_path, const String &p_origin_path);
 
+	static PackedStringArray template_names();
+	static String template_description(int p_template);
+	static Error write_template(const String &p_folder, int p_template);
 	static Error create_project(const String &p_path, const HashMap<String, Variant> &p_settings, EditorVCSInterface::VCSMetadata p_vcs_metadata = EditorVCSInterface::VCSMetadata::NONE);
 	static Error duplicate_project(const String &p_origin_path, const String &p_destination_path);
 	static Error install_zip_project(const String &p_origin_path, const String &p_destination_path, const String &p_root_path, Vector<String> &r_failed_files);

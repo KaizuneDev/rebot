@@ -88,12 +88,23 @@ void ProjectDialog::_update_ok_button() {
 	get_ok_button()->set_disabled(!invalid_state_flags.is_empty());
 }
 
+void ProjectDialog::set_project_template(int p_template) {
+	const int index = CLAMP(p_template, 0, starter->get_item_count() - 1);
+	starter->select(index);
+	starter_info->set_text(ProjectOperations::template_description(index));
+}
+
 void ProjectDialog::_validate_path() {
 	_set_message("", MESSAGE_SUCCESS, ORIGIN_PATH);
 	_set_message("", MESSAGE_SUCCESS, DESTINATION_PATH);
 
 	if (project_name->get_text().strip_edges().is_empty()) {
 		_set_message(TTRC("It would be a good idea to name your project."), MESSAGE_ERROR, DESTINATION_PATH);
+		return;
+	}
+
+	if (mode == MODE_NEW && !project_name->get_text().strip_edges().is_valid_filename()) {
+		_set_message(TTRC("Use a valid project name without path separators or reserved characters."), MESSAGE_ERROR, DESTINATION_PATH);
 		return;
 	}
 
@@ -117,7 +128,7 @@ void ProjectDialog::_validate_path() {
 			return;
 		}
 
-		_set_message(TTRC("Valid project found at path."), MESSAGE_SUCCESS, ORIGIN_PATH);
+		_set_message(error_msg.is_empty() ? TTR("Valid project found at path.") : error_msg, MESSAGE_SUCCESS, ORIGIN_PATH);
 	}
 
 	bool is_working_on_origin = (chosen_destination_path == chosen_origin_path);
@@ -439,13 +450,32 @@ void ProjectDialog::ok_pressed() {
 
 		chosen_settings["application/config/name"] = project_name->get_text().strip_edges();
 
-		ProjectOperations::create_project(project_destination_path, chosen_settings, (EditorVCSInterface::VCSMetadata)vcs_metadata_selection->get_selected());
+		const int index = starter->get_selected();
+		chosen_settings["application/config/rebot_template"] = ProjectOperations::template_names()[index];
+		chosen_settings["application/run/main_scene"] = "res://Main.tscn";
+#ifdef MODULE_MONO_ENABLED
+		chosen_settings["dotnet/project/prefer_csharp"] = prefer_csharp->is_pressed();
+#endif
+		err = ProjectOperations::write_template(project_destination_path, index);
+		if (err == OK) {
+			err = ProjectOperations::create_project(project_destination_path, chosen_settings, (EditorVCSInterface::VCSMetadata)vcs_metadata_selection->get_selected());
+		}
+		if (err != OK) {
+			dialog_error->set_text(TTRC("Could not write the starter project. Check permissions and choose an empty folder."));
+			dialog_error->popup_centered();
+			return;
+		}
 	} else {
 		HashMap<String, Variant> changed_settings;
 
 		if (is_origin_zip) {
 			Vector<String> failed_files;
-			ProjectOperations::install_zip_project(project_origin_path, project_destination_path, project_root, failed_files);
+			err = ProjectOperations::install_zip_project(project_origin_path, project_destination_path, project_root, failed_files);
+			if (err != OK) {
+				dialog_error->set_text(TTRC("The archive could not be installed. Check its contents and the destination folder."));
+				dialog_error->popup_centered();
+				return;
+			}
 
 			if (failed_files.size()) {
 				String err_msg = TTR("The following files failed extraction from package:") + "\n\n";
@@ -465,6 +495,15 @@ void ProjectDialog::ok_pressed() {
 			err = ProjectOperations::duplicate_project(project_origin_path, project_destination_path);
 			if (err != OK) {
 				dialog_error->set_text(vformat(TTR("Couldn't duplicate project (error %d)."), err));
+				dialog_error->popup_centered();
+				return;
+			}
+		}
+
+		if (mode == MODE_IMPORT || mode == MODE_INSTALL) {
+			String summary;
+			if (ProjectOperations::validate_origin_folder(project_destination_path, summary) != OK) {
+				dialog_error->set_text(summary);
 				dialog_error->popup_centered();
 				return;
 			}
@@ -818,6 +857,27 @@ ProjectDialog::ProjectDialog() {
 	// Renderer selection.
 	renderer_container = memnew(VBoxContainer);
 	vb->add_child(renderer_container);
+	HBoxContainer *choices = memnew(HBoxContainer);
+	renderer_container->add_child(choices);
+	choices->add_child(memnew(Label(TTRC("Template:"))));
+	starter = memnew(OptionButton);
+	starter->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+	choices->add_child(starter);
+	for (const String &starter_title : ProjectOperations::template_names()) {
+		starter->add_item(starter_title);
+	}
+	starter->connect(SceneStringName(item_selected), callable_mp(this, &ProjectDialog::set_project_template));
+#ifdef MODULE_MONO_ENABLED
+	prefer_csharp = memnew(CheckBox);
+	prefer_csharp->set_text(TTRC("Prefer C# for new scripts"));
+	prefer_csharp->set_pressed(true);
+	choices->add_child(prefer_csharp);
+#endif
+	starter_info = memnew(Label);
+	starter_info->set_autowrap_mode(TextServer::AUTOWRAP_WORD_SMART);
+	starter_info->set_theme_type_variation("HubBody");
+	renderer_container->add_child(starter_info);
+	set_project_template(0);
 	l = memnew(Label);
 	l->set_text(TTRC("Renderer:"));
 	renderer_container->add_child(l);
