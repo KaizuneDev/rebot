@@ -31,7 +31,15 @@ public partial class Relay : RebotBehaviour
 
     public override void Start()
     {
-        if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--verify") < 0)
+        var arguments = OS.GetCmdlineUserArgs();
+        if (Array.IndexOf(arguments, "--verify-2d") >= 0)
+        {
+            // Export templates do not accept scene-path overrides. Use the game transition.
+            Enabled = false;
+            GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, "res://SignalRun.tscn");
+            return;
+        }
+        if (Array.IndexOf(arguments, "--verify") < 0)
             return;
         try
         {

@@ -1,5 +1,6 @@
 .godot/
 !NuGet.Config
+!Relay.sln
 *.csproj.user
 *.suo
 *.userprefs
