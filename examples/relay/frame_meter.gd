@@ -1,7 +1,7 @@
 extends CanvasLayer
 ## F3: opt-in viewport GPU/CPU timestamps. Unreported counters are not estimates.
 
-var report := Label.new()
+@onready var report := Label.new()
 var frames := 0
 var samples: Array[float] = []
 var measuring := false
