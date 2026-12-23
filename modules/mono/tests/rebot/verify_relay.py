@@ -1,0 +1,74 @@
+"""Check the real Relay editor dock, scene and optional Windows export in isolation."""
+
+import argparse
+import os
+import shutil
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[3]
+
+
+def run(directory, *args, marker=None):
+    started = time.perf_counter()
+    proc = subprocess.run(
+        args, cwd=directory, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        timeout=360, encoding="utf-8", errors="replace",
+    )
+    elapsed = time.perf_counter() - started
+    print(f"{Path(args[0]).name} {args[1]}: {elapsed:.2f} s", flush=True)
+    if proc.returncode or "ERROR:" in proc.stdout or (marker and marker not in proc.stdout):
+        print(proc.stdout[-6000:])
+        raise RuntimeError(f"Failed {args}; return code {proc.returncode}; expected {marker}")
+    for line in proc.stdout.splitlines():
+        if "REBOT_" in line or "WARNING:" in line:
+            print(line, flush=True)
+
+
+def verify(editor: Path, destination: Path | None):
+    if destination and destination.exists():
+        raise FileExistsError("Choose an unused output directory, not a previous export")
+    with tempfile.TemporaryDirectory(dir=ROOT / "bin") as temp:
+        project = Path(temp)
+        shutil.copytree(ROOT / "examples/relay", project, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".godot"))
+        run(project, "dotnet", "build", "Relay.csproj", "--verbosity", "quiet")
+        run(project, editor, "--headless", "--import")
+        run(project, editor, "--headless", "--fixed-fps", "24", "--quit-after", "12", "--", "--verify",
+            marker="REBOT_RELAY_OK")
+        run(project, editor, "--headless", "--fixed-fps", "60", "--quit-after", "100",
+            "--", "--verify-2d", marker="REBOT_2D_OK")
+        if destination:
+            destination.mkdir(parents=True)
+            run(project, editor, "--headless", "--export-release", "Windows Desktop", destination / "Relay.exe")
+            console = destination / "Relay.console.exe"
+            if not (destination / "Relay.exe").is_file() or not console.is_file():
+                raise RuntimeError("Expected a Windows player and console wrapper")
+            run(destination, console, "--headless", "--fixed-fps", "24", "--quit-after", "12", "--", "--verify",
+                marker="REBOT_RELAY_OK")
+            run(destination, console, "--headless", "--fixed-fps", "60", "--quit-after", "100",
+                "--", "--verify-2d", marker="REBOT_2D_OK")
+        plugin = project / "addons/check"
+        plugin.mkdir()
+        shutil.copyfile(HERE / "check_relay_editor.gd", plugin / "check.gd")
+        (plugin / "plugin.cfg").write_text(
+            '[plugin]\nname="Relay QA"\ndescription=""\nauthor="Rebot"\nversion="1"\nscript="check.gd"\n',
+            encoding="utf-8",
+        )
+        config = project / "project.godot"
+        config.write_text(config.read_text(encoding="utf-8").replace(
+            '"res://addons/rebot_timeline/plugin.cfg"',
+            '"res://addons/rebot_timeline/plugin.cfg", "res://addons/check/plugin.cfg"',
+        ), encoding="utf-8")
+        run(project, editor, "--headless", "--editor", "--quit-after", "200", marker="REBOT_EDITOR_OK")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("editor", type=Path)
+    parser.add_argument("--export-to", type=Path)
+    options = parser.parse_args()
+    os.environ.setdefault("NUGET_PACKAGES", str(ROOT / "bin/m8-relay-cache"))
+    verify(options.editor.resolve(strict=True), options.export_to.resolve() if options.export_to else None)

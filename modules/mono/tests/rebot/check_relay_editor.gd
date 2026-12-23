@@ -1,0 +1,64 @@
+@tool
+extends EditorPlugin
+## Installed only in the disposable project created by verify_relay.py.
+
+
+func _enter_tree() -> void:
+	call_deferred("_check")
+
+
+func _check() -> void:
+	while EditorInterface.get_resource_filesystem().is_scanning():
+		await get_tree().process_frame
+	EditorInterface.open_scene_from_path("res://Relay.tscn")
+	for i in 10:
+		await get_tree().process_frame
+	var root := EditorInterface.get_edited_scene_root()
+	if not root:
+		push_error("Relay scene was not opened")
+		return
+	var panel := get_tree().root.find_child("RebotTimeline", true, false) as EditorDock
+	if not panel:
+		push_error("Timeline dock not registered")
+		return
+	panel.make_visible()
+	EditorInterface.edit_node(root)
+	for i in 5:
+		await get_tree().process_frame
+	var inspector := EditorInterface.get_inspector()
+	assert(inspector.get_edited_object() == root)
+	var field: EditorProperty
+	for item in inspector.find_children("*", "EditorProperty", true, false):
+		if item.get_edited_property() == &"Pulse":
+			field = item
+			break
+	if not field:
+		push_error("Managed Pulse field absent from Inspector")
+		return
+	assert(is_equal_approx(root.get("Pulse"), 2.0))
+	field.emit_changed(&"Pulse", 3.5)
+	await get_tree().process_frame
+	assert(is_equal_approx(root.get("Pulse"), 3.5))
+	var manager := get_undo_redo()
+	var history := manager.get_history_undo_redo(manager.get_object_history_id(root))
+	assert(history.undo())
+	assert(is_equal_approx(root.get("Pulse"), 2.0))
+	assert(history.redo())
+	assert(is_equal_approx(root.get("Pulse"), 3.5))
+	var seq := root.get_node("Sequence")
+	var next_button: Button
+	for button in panel.find_children("*", "Button", true, false):
+		if button.text == "Next":
+			next_button = button
+	assert(next_button and not next_button.disabled)
+	seq.seek_frame(47)
+	next_button.pressed.emit()
+	assert(seq.frame == 48)
+	# No 3D thumbnail can be rendered by the headless dummy driver.
+	EditorInterface.save_scene_as("res://Relay.tscn", false)
+	var saved := ResourceLoader.load("res://Relay.tscn", "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	var copy := saved.instantiate()
+	assert(is_equal_approx(copy.get("Pulse"), 3.5))
+	copy.free()
+	print("REBOT_EDITOR_OK inspector=Pulse undo=1 redo=1 saved=3.5 timeline=48")
+	get_tree().quit()
