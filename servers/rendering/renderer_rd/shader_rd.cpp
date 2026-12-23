@@ -1062,21 +1062,21 @@ void ShaderRD::_initialize_cache() {
 				ERR_FAIL_MSG(vformat("Unable to open shader cache directory at %s.", shader_cache_user_dir));
 			}
 
+			// Other editors or players may populate the same cache between the
+			// lookup and mkdir. Verify access, not just the mkdir result.
 			if (d->change_dir(name) != OK) {
-				Error err = d->make_dir(name);
-				if (err != OK) {
+				d->make_dir(name);
+				if (d->change_dir(name) != OK) {
 					shader_cache_user_dir_valid = false;
-					ERR_FAIL_MSG(vformat("Unable to create shader cache directory %s at %s.", name, shader_cache_user_dir));
+					ERR_FAIL_MSG(vformat("Unable to access shader cache directory %s at %s.", name, shader_cache_user_dir));
 				}
-
-				d->change_dir(name);
 			}
 
 			if (d->change_dir(group_sha256[E.key]) != OK) {
-				Error err = d->make_dir(group_sha256[E.key]);
-				if (err != OK) {
+				d->make_dir(group_sha256[E.key]);
+				if (d->change_dir(group_sha256[E.key]) != OK) {
 					shader_cache_user_dir_valid = false;
-					ERR_FAIL_MSG(vformat("Unable to create shader cache directory %s/%s at %s.", name, group_sha256[E.key], shader_cache_user_dir));
+					ERR_FAIL_MSG(vformat("Unable to access shader cache directory %s/%s at %s.", name, group_sha256[E.key], shader_cache_user_dir));
 				}
 			}
 		}
