@@ -10,6 +10,8 @@ namespace GodotTools.ProjectEditor
 {
     public static class ProjectGenerator
     {
+        public static string RebotSdkAttrValue => $"Rebot.SDK/{GeneratedGodotNupkgsVersions.RebotSdk}";
+
         public static string GodotSdkAttrValue => $"Godot.NET.Sdk/{GeneratedGodotNupkgsVersions.GodotNETSdk}";
 
         public static string GodotMinimumRequiredTfm => "net10.0";
@@ -21,7 +23,7 @@ namespace GodotTools.ProjectEditor
 
             var root = ProjectRootElement.Create(NewProjectFileOptions.None);
 
-            root.Sdk = GodotSdkAttrValue;
+            root.Sdk = enableRebotBehaviours ? RebotSdkAttrValue : GodotSdkAttrValue;
 
             var mainGroup = root.AddPropertyGroup();
             mainGroup.AddProperty("TargetFramework", GodotMinimumRequiredTfm);

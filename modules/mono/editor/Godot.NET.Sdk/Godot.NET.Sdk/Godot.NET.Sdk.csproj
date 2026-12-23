@@ -14,14 +14,15 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <Description>MSBuild .NET Sdk for Godot projects.</Description>
-    <Authors>Godot Engine contributors</Authors>
+    <Description>MSBuild SDK for Rebot games, including RebotBehaviour and Inspector attributes.</Description>
+    <Authors>Rebot contributors; Godot Engine contributors</Authors>
 
-    <PackageId>Godot.NET.Sdk</PackageId>
+    <PackageId>Rebot.SDK</PackageId>
     <Version>4.9.0</Version>
-    <PackageVersion>$(PackageVersion_Godot_NET_Sdk)</PackageVersion>
-    <RepositoryUrl>https://github.com/godotengine/godot/tree/master/modules/mono/editor/Godot.NET.Sdk</RepositoryUrl>
+    <PackageVersion>$(RebotPackageVersion)</PackageVersion>
+    <RepositoryUrl>https://github.com/KaizuneDev/rebot</RepositoryUrl>
     <PackageProjectUrl>$(RepositoryUrl)</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Copyright>Copyright (c) Godot Engine contributors</Copyright>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
@@ -41,4 +42,8 @@
     <None Include="Sdk\iOS.targets" Pack="true" PackagePath="Sdk" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../../../REBOT_SDK.md" Pack="true" PackagePath="README.md" />
+    <None Include="$(MSBuildThisFileDirectory)../../../../../LICENSE.txt" Pack="true" PackagePath="LICENSE.txt" />
+  </ItemGroup>
 </Project>

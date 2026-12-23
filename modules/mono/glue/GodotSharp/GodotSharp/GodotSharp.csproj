@@ -16,14 +16,15 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <Description>Godot C# Core API.</Description>
-    <Authors>Godot Engine contributors</Authors>
+    <Description>Rebot runtime bindings for the compatible GodotSharp native host.</Description>
+    <Authors>Rebot contributors; Godot Engine contributors</Authors>
 
-    <PackageId>GodotSharp</PackageId>
+    <PackageId>Rebot.Engine</PackageId>
     <Version>4.9.0</Version>
-    <PackageVersion>$(PackageVersion_GodotSharp)</PackageVersion>
-    <RepositoryUrl>https://github.com/godotengine/godot/tree/master/modules/mono/glue/GodotSharp/GodotSharp</RepositoryUrl>
+    <PackageVersion>$(RebotPackageVersion)</PackageVersion>
+    <RepositoryUrl>https://github.com/KaizuneDev/rebot</RepositoryUrl>
     <PackageProjectUrl>$(RepositoryUrl)</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Copyright>Copyright (c) Godot Engine contributors</Copyright>
 
@@ -161,4 +162,8 @@
   Fortunately code completion, go to definition and such still work.
   -->
   <Import Condition=" '$(GodotSkipGenerated)' == '' " Project="Generated\GeneratedIncludes.props" />
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../../../REBOT_SDK.md" Pack="true" PackagePath="README.md" />
+    <None Include="$(MSBuildThisFileDirectory)../../../../../LICENSE.txt" Pack="true" PackagePath="LICENSE.txt" />
+  </ItemGroup>
 </Project>

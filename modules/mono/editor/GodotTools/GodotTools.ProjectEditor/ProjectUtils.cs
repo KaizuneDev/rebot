@@ -83,6 +83,11 @@ namespace GodotTools.ProjectEditor
         public static void EnsureGodotSdkIsUpToDate(MSBuildProject project)
         {
             var root = project.Root;
+            // Keep Rebot projects pinned to their authored SDK. Never migrate an
+            // existing Godot SDK project to the fork as a side effect of opening it.
+            if (root.Sdk?.Trim().StartsWith("Rebot.SDK/", StringComparison.OrdinalIgnoreCase) == true)
+                return;
+
             string godotSdkAttrValue = ProjectGenerator.GodotSdkAttrValue;
 
             if (!string.IsNullOrEmpty(root.Sdk) &&

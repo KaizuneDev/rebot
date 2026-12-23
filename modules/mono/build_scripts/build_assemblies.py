@@ -326,6 +326,7 @@ def generate_sdk_package_versions():
 
     props = f"""<Project>
   <PropertyGroup>
+    <RebotPackageVersion>1.0.0-dev.8</RebotPackageVersion>
     <PackageVersion_GodotSharp>{godotsharp_version_str}</PackageVersion_GodotSharp>
     <PackageVersion_Godot_NET_Sdk>{godotsharp_version_str}</PackageVersion_Godot_NET_Sdk>
     <PackageVersion_Godot_SourceGenerators>{godotsharp_version_str}</PackageVersion_Godot_SourceGenerators>
