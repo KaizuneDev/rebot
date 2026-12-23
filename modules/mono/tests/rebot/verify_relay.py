@@ -40,6 +40,7 @@ def verify(editor: Path, destination: Path | None):
             marker="REBOT_RELAY_OK")
         run(project, editor, "--headless", "--fixed-fps", "60", "--quit-after", "100",
             "--", "--verify-2d", marker="REBOT_2D_OK")
+        run(project, editor, "--headless", "--quit-after", "480", "--", "--verify-runtime", marker="REBOT_RUNTIME_OK")
         if destination:
             destination.mkdir(parents=True)
             run(project, editor, "--headless", "--export-release", "Windows Desktop", destination / "Relay.exe")
@@ -50,6 +51,7 @@ def verify(editor: Path, destination: Path | None):
                 marker="REBOT_RELAY_OK")
             run(destination, console, "--headless", "--fixed-fps", "60", "--quit-after", "100",
                 "--", "--verify-2d", marker="REBOT_2D_OK")
+            run(destination, console, "--headless", "--quit-after", "480", "--", "--verify-runtime", marker="REBOT_RUNTIME_OK")
         plugin = project / "addons/check"
         plugin.mkdir()
         shutil.copyfile(HERE / "check_relay_editor.gd", plugin / "check.gd")

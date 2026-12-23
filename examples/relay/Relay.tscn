@@ -4,6 +4,8 @@
 [ext_resource type="Script" path="res://addons/rebot_timeline/sequence.gd" id="2_timeline"]
 [ext_resource type="AudioStream" path="res://Chime.wav" id="3_audio"]
 
+[ext_resource type="Script" path="res://frame_meter.gd" id="4_meter"]
+
 [sub_resource type="Environment" id="Sky"]
 background_mode = 1
 background_color = Color(0.028, 0.039, 0.089, 1)
@@ -186,3 +188,6 @@ motion = NodePath("../Motion")
 wide = NodePath("../Wide")
 detail = NodePath("../Detail")
 audio = NodePath("../Chime")
+
+[node name="FrameMeter" type="CanvasLayer" parent="."]
+script = ExtResource("4_meter")

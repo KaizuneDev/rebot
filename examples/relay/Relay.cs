@@ -34,6 +34,11 @@ public partial class Relay : RebotBehaviour
     public override void Start()
     {
         var arguments = OS.GetCmdlineUserArgs();
+        if (Array.IndexOf(arguments, "--verify-runtime") >= 0)
+        {
+            AddChild(new RuntimeCheck());
+            return;
+        }
         if (Array.IndexOf(arguments, "--verify-2d") >= 0)
         {
             // Export templates do not accept scene-path overrides. Use the game transition.
