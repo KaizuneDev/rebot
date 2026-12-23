@@ -37,6 +37,14 @@ namespace Godot.SourceGenerators
                 "Found multiple classes with the same name in the same script file. A script file must only contain one class with a name that matches the file name.",
                 helpLinkUri: string.Format(_helpLinkFormat, "GD0003"));
 
+        internal static readonly DiagnosticDescriptor InvalidRebotRangeRule =
+            new DiagnosticDescriptor(id: "REB0101",
+                title: "Invalid Rebot Inspector range",
+                messageFormat: "Range on '{0}' requires a numeric member, finite increasing limits and a positive finite step. Do not combine it with Export.",
+                category: "Usage",
+                DiagnosticSeverity.Error,
+                isEnabledByDefault: true);
+
         public static readonly DiagnosticDescriptor ExportedMemberIsStaticRule =
             new DiagnosticDescriptor(id: "GD0101",
                 title: "The exported member is static",

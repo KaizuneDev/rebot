@@ -287,7 +287,8 @@ namespace Godot.SourceGenerators
                 .Replace(">", ")");
 
         public static bool IsGodotExportAttribute(this INamedTypeSymbol symbol)
-            => symbol.FullQualifiedNameOmitGlobal() == GodotClasses.ExportAttr;
+            => symbol.FullQualifiedNameOmitGlobal() is GodotClasses.ExportAttr
+                or GodotClasses.RebotFieldAttr or GodotClasses.RebotRangeAttr;
 
         public static bool IsGodotSignalAttribute(this INamedTypeSymbol symbol)
             => symbol.FullQualifiedNameOmitGlobal() == GodotClasses.SignalAttr;

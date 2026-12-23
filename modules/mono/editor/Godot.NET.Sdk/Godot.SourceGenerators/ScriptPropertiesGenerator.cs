@@ -463,7 +463,7 @@ namespace Godot.SourceGenerators
                 PropertyUsageFlags? propertyUsage = attr.AttributeClass?.FullQualifiedNameOmitGlobal() switch
                 {
                     GodotClasses.ExportCategoryAttr => PropertyUsageFlags.Category,
-                    GodotClasses.ExportGroupAttr => PropertyUsageFlags.Group,
+                    GodotClasses.ExportGroupAttr or GodotClasses.RebotHeaderAttr => PropertyUsageFlags.Group,
                     GodotClasses.ExportSubgroupAttr => PropertyUsageFlags.Subgroup,
                     _ => null
                 };
@@ -666,6 +666,34 @@ namespace Godot.SourceGenerators
             {
                 return new PropertyInfo(memberVariantType, memberName, PropertyHint.None,
                     hintString: hintString, PropertyUsageFlags.ScriptVariable, className, exported: false);
+            }
+
+            var range = memberSymbol.GetAttributes()
+                .FirstOrDefault(a => a.AttributeClass?.FullQualifiedNameOmitGlobal() == GodotClasses.RebotRangeAttr);
+            if (range != null)
+            {
+                // Range implies export. RebotField may appear before or after it.
+                var arguments = range.ConstructorArguments;
+                bool conflictingExport = memberSymbol.GetAttributes()
+                    .Any(a => a.AttributeClass?.FullQualifiedNameOmitGlobal() == GodotClasses.ExportAttr);
+                if (conflictingExport || memberType.TypeKind == TypeKind.Enum ||
+                    memberVariantType is not (VariantType.Int or VariantType.Float) ||
+                    arguments.Length is not (2 or 3) ||
+                    arguments[0].Value is not double minimum || arguments[1].Value is not double maximum ||
+                    !(minimum < maximum) || double.IsInfinity(minimum) || double.IsInfinity(maximum) ||
+                    (arguments.Length == 3 && (arguments[2].Value is not double step || !(step > 0) || double.IsInfinity(step))))
+                {
+                    context.ReportDiagnostic(Diagnostic.Create(Common.InvalidRebotRangeRule,
+                        memberSymbol.Locations.FirstLocationWithSourceTreeOrDefault(), memberSymbol.ToDisplayString()));
+                    return null;
+                }
+
+                double increment = arguments.Length == 3
+                    ? (double)arguments[2].Value!
+                    : memberVariantType == VariantType.Int ? 1 : 0.01;
+                hintString = System.FormattableString.Invariant($"{minimum:R},{maximum:R},{increment:R}");
+                return new PropertyInfo(memberVariantType, memberName, PropertyHint.Range, hintString,
+                    PropertyUsageFlags.Default | PropertyUsageFlags.ScriptVariable, className, exported: true);
             }
 
             if (!TryGetMemberExportHint(typeCache, memberType, exportAttr, memberVariantType,

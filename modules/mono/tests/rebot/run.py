@@ -33,7 +33,7 @@ def check(editor: Path, work: Path) -> None:
         NUGET_PACKAGES=str(work / "packages"),
     )
 
-    def run(*args: str, marker: str = "") -> None:
+    def run(*args: str, marker: str = "", expect_failure: bool = False) -> None:
         result = subprocess.run(
             args,
             cwd=project,
@@ -45,6 +45,11 @@ def check(editor: Path, work: Path) -> None:
             errors="replace",
             timeout=120,
         )
+        if expect_failure:
+            if result.returncode == 0 or marker not in result.stdout:
+                raise RuntimeError(f"Expected {marker} compiler error: {result.stdout}")
+            print(f"REBOT: compiler rejected invalid input with {marker}")
+            return
         print(result.stdout)
         result.check_returncode()
         if marker not in result.stdout or "ERROR:" in result.stdout:
@@ -75,6 +80,13 @@ def check(editor: Path, work: Path) -> None:
     run("dotnet", "build", "RebotCheck.csproj", "--verbosity", "quiet")
     legacy.unlink()
     csproj.write_text(generated, encoding="utf-8")
+    invalid = project / "BadRange.cs"
+    invalid.write_text(
+        "using RebotEngine; public partial class BadRange : RebotBehaviour { [RebotRange(5, 1)] public float X; }",
+        encoding="utf-8",
+    )
+    run("dotnet", "build", csproj.name, "-v:q", marker="REB0101", expect_failure=True)
+    invalid.unlink()
     for filename in ("RebotProbe.cs", "RebotCheck.cs"):
         shutil.copyfile(FIXTURES / filename, project / filename)
     (project / "check.tscn").write_text(
@@ -82,7 +94,8 @@ def check(editor: Path, work: Path) -> None:
         '[ext_resource type="Script" path="res://RebotCheck.cs" id="1"]\n'
         '[ext_resource type="Script" path="res://RebotProbe.cs" id="2"]\n'
         '[node name="Main" type="Node"]\nscript = ExtResource("1")\n'
-        '[node name="Off" type="Node" parent="."]\nscript = ExtResource("2")\nEnabled = false\n',
+        '[node name="Off" type="Node" parent="."]\nscript = ExtResource("2")\nEnabled = false\n'
+        'Speed = 8.25\n_lives = 7\nLevel = 4\n',
         encoding="utf-8",
     )
     run("dotnet", "build", "RebotCheck.csproj", "--verbosity", "quiet")

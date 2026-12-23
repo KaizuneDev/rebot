@@ -1,8 +1,41 @@
 // Compiled into the game, not GodotSharp. This is a base type, not an attachable script.
+using System;
 using Godot;
 
 namespace RebotEngine
 {
+    /// <summary>Serialize a supported field or property and expose it to the Inspector.</summary>
+    [AttributeUsage(AttributeTargets.Field | AttributeTargets.Property)]
+    public sealed class RebotFieldAttribute : Attribute { }
+
+    /// <summary>Begin an Inspector group at an exported field or property.</summary>
+    [AttributeUsage(AttributeTargets.Field | AttributeTargets.Property)]
+    public sealed class RebotHeaderAttribute : Attribute
+    {
+        public string Name { get; }
+        public RebotHeaderAttribute(string name) => Name = name;
+    }
+
+    /// <summary>Export a numeric member with limits for the Inspector, not a runtime clamp.</summary>
+    [AttributeUsage(AttributeTargets.Field | AttributeTargets.Property)]
+    public sealed class RebotRangeAttribute : Attribute
+    {
+        public double Minimum { get; }
+        public double Maximum { get; }
+        public double? Step { get; }
+
+        public RebotRangeAttribute(double minimum, double maximum)
+        {
+            Minimum = minimum;
+            Maximum = maximum;
+        }
+
+        public RebotRangeAttribute(double minimum, double maximum, double step) : this(minimum, maximum)
+        {
+            Step = step;
+        }
+    }
+
     /// <summary>A scene component driven by the main-thread SceneTree lifecycle.</summary>
     public abstract partial class RebotBehaviour : Node
     {

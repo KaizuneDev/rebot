@@ -71,6 +71,18 @@ public partial class RebotCheck : Node
         try
         {
             var off = GetNode<RebotProbe>("Off");
+            Require(off.Lives == 7 && off.Speed == 8.25f && off.Level == 4, "serialized Inspector fields");
+            var properties = off.GetPropertyList();
+            var speed = properties.Single(p => p["name"].AsString() == "Speed");
+            Require(speed["hint"].AsInt32() == (int)PropertyHint.Range &&
+                speed["hint_string"].AsString() == "0,20,0.25", "range hint");
+            Require(properties.Any(p => p["name"].AsString() == "Movement" &&
+                (p["usage"].AsInt32() & (int)PropertyUsageFlags.Group) != 0), "Inspector header");
+            Require(properties.Any(p => p["name"].AsString() == "_lives" &&
+                (p["usage"].AsInt32() & (int)PropertyUsageFlags.Storage) != 0), "private field storage");
+            Require(properties.Single(p => p["name"].AsString() == "Level")["hint_string"].AsString() == "0,10,1",
+                "integer range with default step");
+
             var slow = new RebotProbe { Name = "Slow", ExecutionOrder = 10 };
             var fast = new RebotProbe { Name = "Fast", ExecutionOrder = -10 };
             AddChild(slow);

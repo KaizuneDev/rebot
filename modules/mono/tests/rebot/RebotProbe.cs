@@ -4,6 +4,17 @@ using RebotEngine;
 
 public partial class RebotProbe : RebotBehaviour
 {
+    [RebotHeader("Movement")]
+    [RebotRange(0, 20, 0.25)]
+    public float Speed { get; set; } = 5;
+
+    [RebotField]
+    private int _lives = 3;
+    internal int Lives => _lives;
+
+    [RebotField, RebotRange(0, 10)]
+    public int Level { get; set; }
+
     internal static readonly List<string> Trace = new();
     internal Action<RebotProbe> DuringUpdate;
     internal bool DisableInStart;
