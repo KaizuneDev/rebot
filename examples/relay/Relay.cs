@@ -34,6 +34,12 @@ public partial class Relay : RebotBehaviour
     public override void Start()
     {
         var arguments = OS.GetCmdlineUserArgs();
+        if (Array.IndexOf(arguments, "--lab") >= 0 || Array.IndexOf(arguments, "--verify-lab") >= 0)
+        {
+            Enabled = false;
+            GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, "res://BenchmarkLab.tscn");
+            return;
+        }
         if (Array.IndexOf(arguments, "--verify-runtime") >= 0)
         {
             AddChild(new RuntimeCheck());
@@ -63,6 +69,11 @@ public partial class Relay : RebotBehaviour
 
     public override void Update(float deltaTime)
     {
+        if (Input.IsKeyPressed(Key.F4))
+        {
+            GetTree().ChangeSceneToFile("res://BenchmarkLab.tscn");
+            return;
+        }
         if (Input.IsActionJustPressed("ui_cancel"))
         {
             GetTree().ChangeSceneToFile("res://SignalRun.tscn");

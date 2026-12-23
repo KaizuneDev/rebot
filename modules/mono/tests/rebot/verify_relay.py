@@ -28,7 +28,15 @@ def run(directory, *args, marker=None):
             print(line, flush=True)
 
 
-def verify(editor: Path, destination: Path | None):
+def verify_visibility(directory, executable, vulkan):
+    args = ("--fixed-fps", "60", "--quit-after", "110", "--", "--verify-lab")
+    run(directory, executable, "--headless", *args, marker="REBOT_LAB_OK path=cpu")
+    if vulkan:
+        run(directory, executable, "--rendering-method", "forward_plus", "--rendering-driver", "vulkan",
+            "--resolution", "1280x720", "--audio-driver", "Dummy", *args, marker="REBOT_LAB_OK path=gpu")
+
+
+def verify(editor: Path, destination: Path | None, vulkan=False):
     if destination and destination.exists():
         raise FileExistsError("Choose an unused output directory, not a previous export")
     with tempfile.TemporaryDirectory(dir=ROOT / "bin") as temp:
@@ -41,6 +49,7 @@ def verify(editor: Path, destination: Path | None):
         run(project, editor, "--headless", "--fixed-fps", "60", "--quit-after", "100",
             "--", "--verify-2d", marker="REBOT_2D_OK")
         run(project, editor, "--headless", "--quit-after", "480", "--", "--verify-runtime", marker="REBOT_RUNTIME_OK")
+        verify_visibility(project, editor, vulkan)
         if destination:
             destination.mkdir(parents=True)
             run(project, editor, "--headless", "--export-release", "Windows Desktop", destination / "Relay.exe")
@@ -52,6 +61,7 @@ def verify(editor: Path, destination: Path | None):
             run(destination, console, "--headless", "--fixed-fps", "60", "--quit-after", "100",
                 "--", "--verify-2d", marker="REBOT_2D_OK")
             run(destination, console, "--headless", "--quit-after", "480", "--", "--verify-runtime", marker="REBOT_RUNTIME_OK")
+            verify_visibility(destination, console, vulkan)
         plugin = project / "addons/check"
         plugin.mkdir()
         shutil.copyfile(HERE / "check_relay_editor.gd", plugin / "check.gd")
@@ -71,9 +81,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("editor", type=Path)
     parser.add_argument("--export-to", type=Path)
+    parser.add_argument("--vulkan", action="store_true", help="Require GPU visibility readbacks on Forward+ Vulkan")
     parser.add_argument("--graph", type=Path, help="Real debug capture with edges and texture transitions")
     options = parser.parse_args()
     if options.graph:
         os.environ["REBOT_TEST_GRAPH"] = str(options.graph.resolve(strict=True))
     os.environ.setdefault("NUGET_PACKAGES", str(ROOT / "bin/m8-relay-cache"))
-    verify(options.editor.resolve(strict=True), options.export_to.resolve() if options.export_to else None)
+    verify(options.editor.resolve(strict=True), options.export_to.resolve() if options.export_to else None, options.vulkan)
