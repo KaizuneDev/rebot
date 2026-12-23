@@ -7,6 +7,11 @@ const COLORS := [Color("8a7eff"), Color("4bdab0"), Color("66b7ff"), Color("ffb86
 const LEFT := 92.0
 const ROW := 26.0
 
+var output_picker: EditorFileDialog
+var render_status: Label
+var render_button: Button
+var render_pid := -1
+var render_folder := ""
 var graph: EditorDock
 var assets: EditorDock
 var dock: EditorDock
@@ -35,6 +40,22 @@ func _enter_tree() -> void:
 		button.pressed.connect(_control.bind(action))
 		controls.add_child(button)
 		buttons.append(button)
+	render_button = Button.new()
+	render_button.text = "Render PNG"
+	render_button.tooltip_text = "Save first. Render the entire camera track in a new folder using a separate process."
+	render_button.pressed.connect(_choose_destination)
+	controls.add_child(render_button)
+	output_picker = EditorFileDialog.new()
+	output_picker.name = "RenderDestination"
+	output_picker.access = EditorFileDialog.ACCESS_FILESYSTEM
+	output_picker.file_mode = EditorFileDialog.FILE_MODE_OPEN_DIR
+	output_picker.title = "Choose parent directory for new image sequence"
+	output_picker.dir_selected.connect(_render_saved)
+	dock.add_child(output_picker)
+	render_status = Label.new()
+	render_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	render_status.hide()
+	layout.add_child(render_status)
 	status = Label.new()
 	controls.add_child(status)
 	board = Control.new()
@@ -91,13 +112,43 @@ func _bind_scene(root: Node) -> void:
 	_update_display()
 
 
+func _choose_destination() -> void:
+	render_status.show()
+	var root := EditorInterface.get_edited_scene_root()
+	if not root or root.scene_file_path.is_empty() or EditorInterface.get_unsaved_scenes().has(root.scene_file_path):
+		render_status.text = "Save the scene before rendering."
+		return
+	render_status.text = "Rendering uses the saved scene and project resolution."
+	output_picker.set_meta("scene", root.scene_file_path)
+	output_picker.popup_centered_ratio(0.7)
+
+
+func _render_saved(parent: String) -> void:
+	var root := EditorInterface.get_edited_scene_root()
+	if render_pid > 0 or not root or not is_instance_valid(sequence) or not sequence.is_bound():
+		return
+	if root.scene_file_path != output_picker.get_meta("scene", "") or EditorInterface.get_unsaved_scenes().has(root.scene_file_path):
+		render_status.text = "Scene changed. Save it and start again."
+		return
+	render_folder = parent.path_join("Rebot-Shots-%d-%d" % [int(Time.get_unix_time_from_system()), Time.get_ticks_usec()])
+	var args := PackedStringArray(["--path", ProjectSettings.globalize_path("res://"), "--audio-driver", "Dummy",
+			root.scene_file_path, "--", "--render-dir=" + render_folder])
+	render_pid = OS.create_process(OS.get_executable_path(), args)
+	render_status.text = "Rendering: " + render_folder if render_pid > 0 else "Unable to launch the render process."
+
+
 func _process(_delta: float) -> void:
+	if render_pid > 0 and not OS.is_process_running(render_pid):
+		var complete := FileAccess.file_exists(render_folder.path_join("complete.json"))
+		render_status.text = ("Completed: " if complete else "Incomplete render: ") + render_folder
+		render_pid = -1
 	if is_instance_valid(dock) and dock.is_visible_in_tree():
 		_update_display()
 
 
 func _update_display() -> void:
 	var bound: bool = is_instance_valid(sequence) and sequence.is_bound()
+	render_button.disabled = not bound or render_pid > 0
 	for button in buttons:
 		button.disabled = not bound
 	if not bound:

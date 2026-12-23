@@ -118,6 +118,14 @@ func _check() -> void:
 	seq.seek_frame(47)
 	next_button.pressed.emit()
 	assert(seq.frame == 48)
+	var output_picker := panel.find_child("RenderDestination", true, false) as EditorFileDialog
+	var render: Button
+	for button in panel.find_children("*", "Button", true, false):
+		if button.text == "Render PNG":
+			render = button
+	assert(render and not render.disabled)
+	render.pressed.emit()
+	assert(not output_picker.visible) # Inspector changed Pulse: do not render stale disk state.
 	var extra_button: Button
 	for button in panel.find_children("*", "Button", true, false):
 		if button.text == "Event +":
@@ -139,6 +147,28 @@ func _check() -> void:
 	assert(is_equal_approx(copy.get("Pulse"), 3.5))
 	assert(copy.get_node("Sequence").markers == PackedInt32Array([48]))
 	copy.free()
+	await get_tree().process_frame
+	render.pressed.emit()
+	assert(output_picker.visible)
+	output_picker.hide()
+	if OS.get_environment("REBOT_TEST_RENDER_UI") == "1":
+		var destination := ProjectSettings.globalize_path("res://.godot")
+		output_picker.dir_selected.emit(destination)
+		var deadline := Time.get_ticks_msec() + 90000
+		while Time.get_ticks_msec() < deadline:
+			await get_tree().create_timer(0.25).timeout
+			var found := false
+			for directory in DirAccess.get_directories_at(destination):
+				if not directory.begins_with("Rebot-Shots-"):
+					continue
+				var folder := destination.path_join(directory)
+				if FileAccess.file_exists(folder.path_join("complete.json")):
+					assert(DirAccess.get_files_at(folder.path_join("000-cuts")).size() == 96)
+					found = true
+			if found:
+				break
+		assert(Time.get_ticks_msec() < deadline)
+		print("REBOT_UI_RENDER_OK frames=96")
 	print("REBOT_CUES_OK edit=1 lock=1 undo=1 redo=1 reload=1")
 	print("REBOT_EDITOR_OK inspector=Pulse undo=1 redo=1 saved=3.5 timeline=48")
 	get_tree().quit()

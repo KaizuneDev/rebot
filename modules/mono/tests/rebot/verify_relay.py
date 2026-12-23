@@ -95,7 +95,10 @@ def verify(editor: Path, destination: Path | None, vulkan=False):
             '"res://addons/rebot_timeline/plugin.cfg"',
             '"res://addons/rebot_timeline/plugin.cfg", "res://addons/check/plugin.cfg"',
         ), encoding="utf-8")
-        run(project, editor, "--headless", "--editor", "--quit-after", "200", marker="REBOT_EDITOR_OK")
+        if vulkan:
+            os.environ["REBOT_TEST_RENDER_UI"] = "1"
+        run(project, editor, "--headless", "--editor", "--quit-after", "24000" if vulkan else "200",
+            marker="REBOT_EDITOR_OK")
 
 
 if __name__ == "__main__":
