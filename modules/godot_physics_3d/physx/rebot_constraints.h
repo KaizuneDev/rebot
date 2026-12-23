@@ -25,6 +25,11 @@ struct RebotJoint {
 	float speed = 0;
 	float impulse = 0;
 	bool cone = false;
+	bool spring[3] = {};
+	float stiffness[3] = {};
+	float damping[3] = {};
+	float force[3] = {};
+	PxVec3 target{0.f};
 
 	void free_axis(int i) {
 		low[i] = 1;
@@ -88,8 +93,26 @@ struct RebotJoint {
 				b = d6->getFrameOffsetB();
 				for (int i = 0; i < 3; ++i) {
 					const auto axis = Vector3::Axis(i);
-					if (d6->get_flag(axis, PS3DE::G6DOF_JOINT_FLAG_ENABLE_ANGULAR_MOTOR)) {
+					if (d6->get_flag(axis, PS3DE::G6DOF_JOINT_FLAG_ENABLE_ANGULAR_MOTOR) ||
+							d6->get_flag(axis, PS3DE::G6DOF_JOINT_FLAG_ENABLE_LINEAR_MOTOR) ||
+							d6->get_flag(axis, PS3DE::G6DOF_JOINT_FLAG_ENABLE_ANGULAR_SPRING)) {
 						return false;
+					}
+					spring[i] = d6->get_flag(axis, PS3DE::G6DOF_JOINT_FLAG_ENABLE_LINEAR_SPRING);
+					signature.push_back(spring[i]);
+					if (spring[i]) {
+						stiffness[i] = d6->get_param(axis, PS3DE::G6DOF_JOINT_LINEAR_SPRING_STIFFNESS);
+						damping[i] = d6->get_param(axis, PS3DE::G6DOF_JOINT_LINEAR_SPRING_DAMPING);
+						force[i] = d6->get_param(axis, PS3DE::G6DOF_JOINT_LINEAR_DRIVE_FORCE_LIMIT);
+						target[i] = d6->get_param(axis, PS3DE::G6DOF_JOINT_LINEAR_SPRING_EQUILIBRIUM_POINT);
+						if (!PxIsFinite(stiffness[i]) || !PxIsFinite(damping[i]) || !PxIsFinite(force[i]) || !PxIsFinite(target[i]) ||
+								stiffness[i] < 0 || damping[i] < 0 || force[i] < 0) {
+							return false;
+						}
+						signature.push_back(stiffness[i]);
+						signature.push_back(damping[i]);
+						signature.push_back(force[i]);
+						signature.push_back(target[i]);
 					}
 					if (d6->get_flag(axis, PS3DE::G6DOF_JOINT_FLAG_ENABLE_LINEAR_LIMIT)) {
 						low[i] = d6->get_param(axis, PS3DE::G6DOF_JOINT_LINEAR_LOWER_LIMIT);
@@ -172,6 +195,9 @@ struct RebotJoint {
 		}
 		for (int i = 0; i < 6; ++i) {
 			const auto axis = PxD6Axis::Enum(i);
+			if (i < 3 && spring[i]) {
+				joint->setDrive(PxD6Drive::Enum(i), PxD6JointDrive(stiffness[i], damping[i], force[i], false));
+			}
 			if (low[i] > high[i]) {
 				joint->setMotion(axis, PxD6Motion::eFREE);
 			} else if (low[i] < high[i]) {
@@ -180,6 +206,9 @@ struct RebotJoint {
 					joint->setLinearLimit(axis, PxJointLinearLimitPair(sdk.getTolerancesScale(), low[i], high[i]));
 				}
 			}
+		}
+		if (!target.isZero()) {
+			joint->setDrivePosition(PxTransform(target));
 		}
 		if (low[3] < high[3]) {
 			joint->setTwistLimit(PxJointAngularLimitPair(low[3], high[3]));

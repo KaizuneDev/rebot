@@ -509,13 +509,13 @@ void GodotGeneric6DOFJoint3D::set_param(Vector3::Axis p_axis, PS3DE::G6DOFJointA
 			// Not implemented in GodotPhysics3D backend
 		} break;
 		case PS3DE::G6DOF_JOINT_LINEAR_SPRING_STIFFNESS: {
-			// Not implemented in GodotPhysics3D backend
+			m_linearStiffness[p_axis] = p_value;
 		} break;
 		case PS3DE::G6DOF_JOINT_LINEAR_SPRING_DAMPING: {
-			// Not implemented in GodotPhysics3D backend
+			m_linearDamping[p_axis] = p_value;
 		} break;
 		case PS3DE::G6DOF_JOINT_LINEAR_SPRING_EQUILIBRIUM_POINT: {
-			// Not implemented in GodotPhysics3D backend
+			m_linearTarget[p_axis] = p_value;
 		} break;
 		case PS3DE::G6DOF_JOINT_ANGULAR_SPRING_STIFFNESS: {
 			// Not implemented in GodotPhysics3D backend
@@ -602,13 +602,13 @@ real_t GodotGeneric6DOFJoint3D::get_param(Vector3::Axis p_axis, PS3DE::G6DOFJoin
 			// Not implemented in GodotPhysics3D backend
 		} break;
 		case PS3DE::G6DOF_JOINT_LINEAR_SPRING_STIFFNESS: {
-			// Not implemented in GodotPhysics3D backend
+			return m_linearStiffness[p_axis];
 		} break;
 		case PS3DE::G6DOF_JOINT_LINEAR_SPRING_DAMPING: {
-			// Not implemented in GodotPhysics3D backend
+			return m_linearDamping[p_axis];
 		} break;
 		case PS3DE::G6DOF_JOINT_LINEAR_SPRING_EQUILIBRIUM_POINT: {
-			// Not implemented in GodotPhysics3D backend
+			return m_linearTarget[p_axis];
 		} break;
 		case PS3DE::G6DOF_JOINT_ANGULAR_SPRING_STIFFNESS: {
 			// Not implemented in GodotPhysics3D backend
@@ -645,13 +645,13 @@ void GodotGeneric6DOFJoint3D::set_flag(Vector3::Axis p_axis, PS3DE::G6DOFJointAx
 			m_angularLimits[p_axis].m_enableMotor = p_value;
 		} break;
 		case PS3DE::G6DOF_JOINT_FLAG_ENABLE_LINEAR_MOTOR: {
-			// Not implemented in GodotPhysics3D backend
+			m_linearMotor[p_axis] = p_value;
 		} break;
 		case PS3DE::G6DOF_JOINT_FLAG_ENABLE_LINEAR_SPRING: {
-			// Not implemented in GodotPhysics3D backend
+			m_linearSpring[p_axis] = p_value;
 		} break;
 		case PS3DE::G6DOF_JOINT_FLAG_ENABLE_ANGULAR_SPRING: {
-			// Not implemented in GodotPhysics3D backend
+			m_angularSpring[p_axis] = p_value;
 		} break;
 		case PS3DE::G6DOF_JOINT_FLAG_MAX:
 			break; // Can't happen, but silences warning
@@ -671,13 +671,13 @@ bool GodotGeneric6DOFJoint3D::get_flag(Vector3::Axis p_axis, PS3DE::G6DOFJointAx
 			return m_angularLimits[p_axis].m_enableMotor;
 		} break;
 		case PS3DE::G6DOF_JOINT_FLAG_ENABLE_LINEAR_MOTOR: {
-			// Not implemented in GodotPhysics3D backend
+			return m_linearMotor[p_axis];
 		} break;
 		case PS3DE::G6DOF_JOINT_FLAG_ENABLE_LINEAR_SPRING: {
-			// Not implemented in GodotPhysics3D backend
+			return m_linearSpring[p_axis];
 		} break;
 		case PS3DE::G6DOF_JOINT_FLAG_ENABLE_ANGULAR_SPRING: {
-			// Not implemented in GodotPhysics3D backend
+			return m_angularSpring[p_axis];
 		} break;
 		case PS3DE::G6DOF_JOINT_FLAG_MAX:
 			break; // Can't happen, but silences warning

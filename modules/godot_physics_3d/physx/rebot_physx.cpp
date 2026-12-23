@@ -289,6 +289,7 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 
 	World *prepare(GodotSpace3D *space) {
 		if (!sdk || !dispatcher) {
+			WARN_PRINT_ONCE("PhysX CPU initialization failed. Check foundation, dispatcher and SDK availability.");
 			return nullptr;
 		}
 		Array signature;
@@ -299,7 +300,8 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 			if (obj->get_type() == GodotCollisionObject3D::TYPE_AREA) {
 				continue;
 			}
-			if (obj->get_type() != GodotCollisionObject3D::TYPE_BODY || !obj->get_transform().basis.is_rotation()) {
+			if (obj->get_type() != GodotCollisionObject3D::TYPE_BODY || !obj->get_transform().is_finite() || !obj->get_transform().basis.is_rotation()) {
+				WARN_PRINT_ONCE("PhysX requires rigid body transforms without scale and does not support soft bodies here.");
 				return nullptr;
 			}
 			auto *b = static_cast<GodotBody3D *>(obj);
@@ -309,6 +311,7 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 			if (b->get_mode() == PS3DE::BODY_MODE_RIGID) {
 				const Vector3 inv = b->get_inv_inertia();
 				if (!inv.is_finite() || inv[inv.min_axis_index()] <= 0 || !b->get_center_of_mass_local().is_finite() || !b->principal_inertia_axes_local.is_rotation()) {
+					WARN_PRINT_ONCE("Invalid PhysX mass frame: check inertia, center of mass and enabled shapes.");
 					return nullptr;
 				}
 				signature.push_back(inv);
@@ -335,6 +338,7 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 				auto *shape = b->get_shape(i);
 				const auto kind = shape->get_type();
 				if (!b->get_shape_transform(i).basis.is_rotation() || (kind != PS3DE::SHAPE_BOX && kind != PS3DE::SHAPE_SPHERE && kind != PS3DE::SHAPE_CAPSULE && kind != PS3DE::SHAPE_CONVEX_POLYGON && !(kind == PS3DE::SHAPE_CONCAVE_POLYGON && b->get_mode() == PS3DE::BODY_MODE_STATIC))) {
+					WARN_PRINT_ONCE(vformat("Unsupported PhysX collider type or transform (shape %d, type %d); use unscaled primitives, convex hulls or static triangle meshes.", i, int(kind)));
 					return nullptr;
 				}
 				signature.push_back(i);
@@ -375,10 +379,12 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 		desc.simulationEventCallback = world;
 		world->scene = sdk->createScene(desc);
 		if (!world->scene) {
+			WARN_PRINT_ONCE("PhysX scene allocation failed.");
 			return nullptr;
 		}
 		for (GodotCollisionObject3D *obj : space->get_objects()) {
 			if (obj->get_type() == GodotCollisionObject3D::TYPE_BODY && !add_actor(*world, static_cast<GodotBody3D *>(obj))) {
+				WARN_PRINT_ONCE("PhysX actor allocation, shape cooking or mass setup failed.");
 				return nullptr;
 			}
 		}
@@ -457,7 +463,8 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 		PxU32 error = 0;
 		if (!world.scene->fetchResults(true, &error) || error) {
 			space->unlock();
-			ERR_FAIL_MSG("PhysX fetchResults failed.");
+			retire(space);
+			ERR_FAIL_MSG("PhysX fetchResults failed. Discarding the failed scene.");
 		}
 		// A failed step must never publish NaNs to the scene or broadphase.
 		for (const auto &entry : world.actors) {

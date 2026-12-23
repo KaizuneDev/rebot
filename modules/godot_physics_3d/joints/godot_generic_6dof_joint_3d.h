@@ -166,6 +166,14 @@ protected:
 	//! Linear_Limit_parameters
 	//!@{
 	GodotG6DOFTranslationalLimitMotor3D m_linearLimits;
+	// Retain drive requests for server adapters, even when the default solver
+	// does not implement them. Values must survive changes to other axes.
+	bool m_linearSpring[3] = {};
+	bool m_angularSpring[3] = {};
+	bool m_linearMotor[3] = {};
+	real_t m_linearStiffness[3] = {};
+	real_t m_linearDamping[3] = {};
+	real_t m_linearTarget[3] = {};
 	real_t m_linearDriveForceLimit[3] = { FLT_MAX, FLT_MAX, FLT_MAX };
 	//!@}
 
