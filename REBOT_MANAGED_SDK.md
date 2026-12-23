@@ -1,0 +1,7 @@
+# Managed SDK | functional with limitations
+
+Build and package versions are pinned in [build instructions](REBOT_BUILD_INSTRUCTIONS.md). SDK 1.0.0-dev.8 is an internal development build, not Rebot 1.0. Regenerate bindings before building assemblies after changing native ClassDB methods. Use a fresh package cache for local previews of a rebuilt SDK (same prerelease version); do not replace any published package. The four local packages are Rebot.SDK (targets), Rebot.Engine (runtime), Rebot.Generators (compile time) and Rebot.Editor (tooling). Native binding names and GodotSharp binary identities remain compatible. Editor APIs do not belong in a shipped game's runtime graph.
+
+See [lifecycle and migration](REBOT_CSHARP.md) and [example](examples/relay/Relay.cs). Use `RebotEngine.RebotBehaviour` on a partial class, not a hypothetical `Rebot` alias. The interop example in [CrowdSimulation](examples/relay/CrowdSimulation.cs) deliberately uses Node3D plus plain C# arrays; the scheduler is not globally installed. The new editor binding `EditorFileSystemDirectory.GetFileDependencies(int)` returns direct resolved paths, not transitive closures.
+
+Rebuilt generated sources and Debug/Release assemblies locally. 44 source generator tests passed. Native glue generation still reports existing name conflicts; not every method is exposed. No general hot reload, clean-machine or non-Windows certification.

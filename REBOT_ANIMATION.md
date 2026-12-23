@@ -5,3 +5,7 @@
 3. **Timeline** owns sequence time and bindings, not clip data. Bind AnimationPlayer or Animator to a track, resolve conflicting writers explicitly and sample AnimationMixer once per evaluation. See [Studio](REBOT_STUDIO.md) for seeks, cuts and capture.
 
 Procedural pose order to validate: source pose, retarget, layer blending, constraints/IK, final output. `scene/3d/` already contains SkeletonModifier3D, two-bone, CCD, FABR, Jacobian and spline IK, look-at and spring bone code. Test a foot target on moving terrain, unreachable targets and zero-length links before a full-body solver. Native 2D uses Skeleton2D and SpriteFrames; extend with a drawing/exposure resource and independent onion-skin preview without changing exported frames.
+
+## Authoring checks
+
+[Timeline image queue](REBOT_CINEMATICS.md) samples an actual AnimationPlayer independently of the runtime Animator state machine. The regression checks clip transforms twice and camera selection against explicit camera images. It does not test motion matching, nested sequences or IK.

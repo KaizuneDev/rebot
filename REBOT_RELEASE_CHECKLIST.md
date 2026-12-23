@@ -20,3 +20,13 @@ All mandatory gates must be green before a stable tag or upload. A local preview
 | D | Repeated frame sampling, cut, event and sound in Relay | repeated frame on capture, transitions, editor coverage and sample alignment |
 | E | One Forward+ capture and native 2D collision smoke | 3D physics, unsupported devices, AI, video, networking and VFX validation |
 | F | Local native and managed builds and smoke tests | reproducible clean builds, release licensing, signing, soak and platform QA |
+
+## Evolution gate — NOT READY
+
+- [x] Windows x64 incremental editor, template, generated glue, managed build and 44 generator tests. [Compatibility](REBOT_COMPATIBILITY.md)
+- [x] Disposable Relay Inspector save/reopen, undo/redo, graph picker and traversal, direct asset users, 96-frame dock render. Two repeated PNGs compared with explicit cameras in editor player and export.
+- [x] [Standalone Windows smoke](REBOT_EXPORT.md), native 2D, dual-server 3D fixture, CPU/GPU visibility, ENet loopback, perception. [Benchmark limitations](REBOT_BENCHMARKS.md)
+- [x] Unsigned QA manifest verified. An intentionally changed digest in a disposable manifest was rejected.
+- [ ] Rebuild from clean source twice, check reproducibility and installation without build machine caches. Review the full [dependency ledger](REBOT_THIRD_PARTY_LICENSES.md), notices, signing, rollback and package publication rights.
+- [ ] Revalidate Hub create/import/settings, accessible editor layouts, failing drivers, real audio/video output, networking outside loopback, X-platform startup and soak tests. Do not promote experimental features by default.
+- [ ] PhysX server is not implemented. Select, license, implement and run parity matrix before switching. No public release or RC tag authorized by these partial results.

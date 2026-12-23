@@ -85,3 +85,13 @@ Includes the frame-await harness. No allocation claim about other threads or nat
 1. Give development packages distinct version identities without rewriting old projects; validate cache isolation and installation outside the checkout. Add an editor template only where the SDK feature is actually available.
 2. Test native-only and managed builds in CI, Project Manager creation, visual Inspector undo/save/reopen, repeated reload, exception teardown and at least one exported desktop game. The full native test suite and GPU tests have not run.
 3. Build the first clip-to-two-camera sequence fixture and use it to test preview versus offline sample alignment. Keep current renderers and physics defaults until replacements pass the [roadmap](REBOT_ROADMAP.md) gates.
+
+## Evolution / feature/production-tools
+
+Baseline 9ef05aa90a verified. Windows editor and template builds succeeded incrementally (latest native builds 73.71 and 60.88 s). Debug and Release glue assemblies and local packages rebuilt; 44 generator tests passed. Rebuilt editor reports c3f6567a6 and template 925db86bc: these build identifiers precede commits of local tested changes and are not a release provenance claim. [Audit](REBOT_ENGINE_CURRENT_STATE_AUDIT.md), [benchmarks](REBOT_BENCHMARKS.md) and [gates](REBOT_RELEASE_CHECKLIST.md).
+
+- Functional with limitations: direct asset references, Inspector, 2D smoke, current 3D solvers, managed Windows player, basic loopback and perception. Fixed a leaked profiler Label when inspecting an unparented scene, reran the query fixture without the previous RID/ObjectDB warnings.
+- Experimental: graph debugging, GPU population, Timeline PNG jobs, SDK preview, unsigned local inventories. Existing ray-query diagnostic needs investigation.
+- In progress: global editor, Hub, import pipeline, export tooling, character animation, audio and networking.
+- Not implemented in this branch as complete systems: PhysX, generalized RT effects, streaming terrain and PCG, motion matching, visual DSP, full film pipeline, mass AI decision tools, native WebRTC service, signed updates and safe team editing.
+- Blocked: release and untested target certification. Continue in dependency order: native parity and resource lifetime tests, workload scalability, editor promotion of validated project tools, platform CI, signing and licensing. No production-ready designation.

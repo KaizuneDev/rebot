@@ -25,3 +25,7 @@ Scope: inventoried the entire tracked tree (14,500 paths, 88,751 reachable commi
 ## Compatibility policy
 
 Keep upstream class names, `.godot` data, serialized resource types, script IDs, project keys, native bindings and export template identities stable. Add preferences only on project creation. Default absent keys to legacy behavior. Never auto-convert scripts or rewrite existing project files to enable features. Version new resources, validate missing bindings on load, provide a migration preview and make destructive edits explicit. Changes to engine versioning or assembly identity require a separate import/cache and package plan. Test native-only and managed builds separately. Track release evidence in [status](REBOT_DEVELOPMENT_STATUS.md).
+
+## Production-tools evolution
+
+[Entry audit](REBOT_ENGINE_CURRENT_STATE_AUDIT.md) and [ownership plan](REBOT_CORE_TRANSFORMATION_PLAN.md). Two additive native changes: debug RD graph serialization and an editor-only cached file dependency binding. The [managed population](REBOT_WORLD_PRODUCTION.md), editor docks and [offline sampler](REBOT_CINEMATICS.md) live in Relay. No SceneTree, export ABI or project format migration is required.
