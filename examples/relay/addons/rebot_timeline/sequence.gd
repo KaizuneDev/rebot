@@ -39,6 +39,10 @@ func is_bound() -> bool:
 
 func _ready() -> void:
 	if not Engine.is_editor_hint():
+		for argument in OS.get_cmdline_user_args():
+			if argument.begins_with("--render-dir="):
+				preload("shot_queue.gd").render.call_deferred(self, argument.trim_prefix("--render-dir="))
+				return
 		restart()
 
 

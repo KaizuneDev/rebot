@@ -1,6 +1,7 @@
 """Check the real Relay editor dock, scene and optional Windows export in isolation."""
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -28,10 +29,30 @@ def run(directory, *args, marker=None):
             print(line, flush=True)
 
 
+def verify_shots(directory, executable):
+    with tempfile.TemporaryDirectory(dir=ROOT / "bin") as tmp:
+        out = Path(tmp) / "shot test"
+        run(directory, executable, "--rendering-method", "forward_plus", "--rendering-driver", "vulkan",
+            "--resolution", "1280x720", "--audio-driver", "Dummy", "--quit-after", "100", "--",
+            f"--render-dir={out}", "--shot=47:48:cuts", "--shot=47:48:wide", "--shot=47:48:detail",
+            "--shot=47:48:cuts", marker="REBOT_SHOTS_OK")
+        record = json.loads((out / "complete.json").read_text(encoding="utf-8"))
+        if (record["fps"], record["frames"], record["width"], record["height"]) != (24, 8, 1280, 720):
+            raise RuntimeError("Unexpected shot manifest")
+        for frame, reference in [(47, "001-wide"), (48, "002-detail")]:
+            frames = {p.parent.name: p.read_bytes() for p in out.glob(f"*/{frame:06}.png")}
+            if frames["000-cuts"] != frames[reference] or frames["000-cuts"] != frames["003-cuts"]:
+                raise RuntimeError(f"Non-repeatable image or incorrect camera at frame {frame}")
+            if frames["001-wide"] == frames["002-detail"]:
+                raise RuntimeError("Camera override had no effect")
+        print("REBOT_CUT_OK wide=47 detail=48 repeat=byte-identical", flush=True)
+
+
 def verify_visibility(directory, executable, vulkan):
     args = ("--fixed-fps", "60", "--quit-after", "110", "--", "--verify-lab")
     run(directory, executable, "--headless", *args, marker="REBOT_LAB_OK path=cpu")
     if vulkan:
+        verify_shots(directory, executable)
         run(directory, executable, "--rendering-method", "forward_plus", "--rendering-driver", "vulkan",
             "--resolution", "1280x720", "--audio-driver", "Dummy", *args, marker="REBOT_LAB_OK path=gpu")
 
