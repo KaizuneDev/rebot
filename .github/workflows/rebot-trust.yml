@@ -1,0 +1,151 @@
+name: Rebot approved signing
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful Rebot validation run at this protected revision
+        required: true
+        type: string
+      target:
+        type: choice
+        options: [windows, macos]
+        required: true
+permissions: {}
+jobs:
+  review:
+    if: github.repository == 'KaizuneDev/rebot' && github.ref_protected && github.ref_type == 'branch'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Require successful validation on this exact commit and branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" | jq -e '
+            .head_sha == env.GITHUB_SHA and .head_branch == env.GITHUB_REF_NAME and
+            .event == "push" and .conclusion == "success" and
+            .path == ".github/workflows/rebot-validation.yml" and
+            .head_repository.full_name == env.GITHUB_REPOSITORY'
+  sign:
+    needs: review
+    environment: rebot-signing-${{ inputs.target }}
+    # Only dispatch on locked-down, ephemeral signing machines. Keys remain in
+    # their OS keychain/token. No untrusted checkout or code from the build runs.
+    runs-on: [self-hosted, 'rebot-signer-${{ inputs.target }}']
+    permissions:
+      contents: read
+    env:
+      REVIEWED_SHA: ${{ vars.REVIEWED_SHA }}
+      INPUT_SHA256: ${{ vars.INPUT_SHA256 }}
+      REVIEWED_RUN: ${{ vars.REVIEWED_RUN }}
+      SOURCE_RUN: ${{ inputs.run_id }}
+      INBOX: ${{ vars.SIGNING_INBOX }}
+    steps:
+      - name: Sign one reviewed Windows PE or installer
+        if: inputs.target == 'windows'
+        shell: pwsh
+        env:
+          CERTIFICATE: ${{ vars.CERTIFICATE_THUMBPRINT }}
+          PUBLISHER: ${{ vars.PUBLISHER }}
+          TIMESTAMP: ${{ vars.TIMESTAMP_URL }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_SHA -ne $env:REVIEWED_SHA -or $env:REVIEWED_RUN -ne $env:SOURCE_RUN) { throw 'Review mismatch' }
+          if (!$env:INBOX -or !$env:PUBLISHER -or $env:CERTIFICATE -notmatch '^[a-f0-9]{40}$' -or $env:TIMESTAMP -notmatch '^https://') { throw 'Signer not provisioned' }
+          $inputFile = Get-Item -LiteralPath $env:INBOX
+          if ($inputFile.Extension -notin '.exe','.dll','.msi') { throw 'Not a Windows signing subject' }
+          $output = New-Item -ItemType Directory -Path signed
+          $file = Join-Path $output.FullName ('Rebot' + $inputFile.Extension)
+          Copy-Item -LiteralPath $inputFile.FullName -Destination $file
+          if ((Get-FileHash -LiteralPath $file).Hash -ne $env:INPUT_SHA256) { throw 'Unapproved bytes' }
+          signtool sign /sha1 $env:CERTIFICATE /fd SHA256 /tr $env:TIMESTAMP /td SHA256 $file
+          if ($LASTEXITCODE) { throw 'Signing failed' }
+          signtool verify /pa /tw /v $file
+          if ($LASTEXITCODE) { throw 'Verification failed' }
+          $signature = Get-AuthenticodeSignature -LiteralPath $file
+          if ($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate -or $signature.SignerCertificate.Thumbprint -ne $env:CERTIFICATE -or $signature.SignerCertificate.Subject -ne $env:PUBLISHER) { throw 'Untrusted signature' }
+          $signature.SignerCertificate.Subject
+          Get-FileHash $file
+      - name: Sign and notarize a reviewed application bundle
+        if: inputs.target == 'macos'
+        shell: bash
+        env:
+          IDENTITY: ${{ vars.DEVELOPER_ID_APPLICATION }}
+          TEAM: ${{ vars.APPLE_TEAM_ID }}
+          PROFILE: ${{ vars.NOTARY_KEYCHAIN_PROFILE }}
+        run: |
+          set -euo pipefail
+          [[ "$REVIEWED_SHA" == "$GITHUB_SHA" && "$REVIEWED_RUN" == "$SOURCE_RUN" ]]
+          [[ "$IDENTITY" == 'Developer ID Application: '* && -n "$PROFILE" && -n "$TEAM" ]]
+          mkdir signed stage
+          cp "$INBOX" input.zip
+          [[ "$(shasum -a 256 input.zip | cut -d' ' -f1)" == "$INPUT_SHA256" ]]
+          ditto -x -k input.zip stage
+          app=stage/Rebot.app
+          test -d "$app" && test ! -L "$app"
+          # No implicit entitlements or --deep signing; review runtime/JIT
+          # entitlements before enabling this job for managed applications.
+          find "$app/Contents" -depth \( -type f -o -name '*.framework' -o -name '*.app' -o -name '*.xpc' \) -print0 > nested
+          while IFS= read -r -d '' item; do
+            if [[ ! -L "$item" ]] && { [[ -d "$item" ]] || file -b "$item" | grep -q 'Mach-O'; }; then
+              codesign --force --options runtime --timestamp --sign "$IDENTITY" "$item"
+            fi
+          done < nested
+          codesign --force --options runtime --timestamp --sign "$IDENTITY" "$app"
+          codesign -dv --verbose=4 "$app" 2>&1 | grep -Fx "TeamIdentifier=$TEAM"
+          ditto -c -k --keepParent "$app" notarize.zip
+          xcrun notarytool submit notarize.zip --keychain-profile "$PROFILE" --wait --output-format json | jq -e '.status == "Accepted"'
+          xcrun stapler staple "$app"
+          xcrun stapler validate "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          spctl --assess --type execute -vv "$app"
+          ditto -c -k --keepParent "$app" signed/Rebot.app.zip
+          shasum -a 256 signed/*
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: approved-signed
+          path: signed/*
+          if-no-files-found: error
+          retention-days: 3
+  provenance:
+    needs: sign
+    runs-on: ubuntu-24.04
+    environment: rebot-attestation
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: approved-signed
+          path: signed
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be
+        with:
+          subject-path: 'signed/*'
+  verify:
+    needs: provenance
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: approved-signed
+          path: signed
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for file in signed/*; do
+            gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" --source-digest "$GITHUB_SHA" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/rebot-trust.yml"
+          done
