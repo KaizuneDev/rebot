@@ -221,7 +221,11 @@ Ref<Script> CSharpLanguage::make_template(const String &p_template, const String
 Vector<ScriptLanguage::ScriptTemplate> CSharpLanguage::get_built_in_templates(const StringName &p_object) {
 	Vector<ScriptLanguage::ScriptTemplate> templates;
 #ifdef TOOLS_ENABLED
+	const bool show_rebot_templates = ProjectSettings::get_singleton()->get_setting("dotnet/project/prefer_csharp", false);
 	for (int i = 0; i < TEMPLATES_ARRAY_SIZE; i++) {
+		if (!show_rebot_templates && TEMPLATES[i].name.begins_with("Rebot | ")) {
+			continue;
+		}
 		if (TEMPLATES[i].inherit == p_object) {
 			templates.append(TEMPLATES[i]);
 		}

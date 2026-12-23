@@ -57,6 +57,8 @@ def check(editor: Path, work: Path) -> None:
 
     run(str(editor), "--headless", "--editor", "--quit-after", "180", marker="REBOT: language checks passed")
     csproj = project / "RebotCheck.csproj"
+    if 'Sdk="Rebot.SDK/' not in csproj.read_text(encoding="utf-8"):
+        raise RuntimeError("Editor generated a project with the wrong SDK family")
     if "<EnableRebotBehaviours>true</EnableRebotBehaviours>" not in csproj.read_text(encoding="utf-8"):
         raise RuntimeError("New C# project did not opt in to the component SDK")
 
@@ -66,7 +68,7 @@ def check(editor: Path, work: Path) -> None:
         f'<add key="local" value={quoteattr(str(packages))}/>'
         '<add key="nuget.org" value="https://api.nuget.org/v3/index.json"/>'
         '</packageSources><packageSourceMapping>'
-        '<packageSource key="local"><package pattern="Godot*"/></packageSource>'
+        '<packageSource key="local"><package pattern="Rebot.*"/></packageSource>'
         '<packageSource key="nuget.org"><package pattern="Microsoft.*"/></packageSource>'
         '</packageSourceMapping></configuration>',
         encoding="utf-8",
@@ -87,6 +89,13 @@ def check(editor: Path, work: Path) -> None:
     )
     run("dotnet", "build", csproj.name, "-v:q", marker="REB0101", expect_failure=True)
     invalid.unlink()
+    templates = sorted((FIXTURES.parents[1] / "editor/script_templates/Node").glob("rebot_*.cs"))
+    if len(templates) != 10:
+        raise RuntimeError("Missing Rebot templates")
+    for template in templates:
+        name = template.stem.title().replace("_", "")
+        source = template.read_text(encoding="utf-8").replace("_CLASS_", name).replace("_BINDINGS_NAMESPACE_", "Godot")
+        (project / f"{name}.cs").write_text(source, encoding="utf-8")
     for filename in ("RebotProbe.cs", "RebotCheck.cs"):
         shutil.copyfile(FIXTURES / filename, project / filename)
     (project / "check.tscn").write_text(
