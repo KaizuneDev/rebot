@@ -1,0 +1,8 @@
+<Project Sdk="Rebot.SDK/1.0.0-dev.8">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <EnableRebotBehaviours>true</EnableRebotBehaviours>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+</Project>

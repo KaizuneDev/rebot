@@ -1,0 +1,37 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://signal_run.gd" id="1_run"]
+
+[sub_resource type="RectangleShape2D" id="FloorShape"]
+size = Vector2(960, 100)
+
+[sub_resource type="CircleShape2D" id="PilotShape"]
+radius = 20.0
+
+[node name="SignalRun" type="Node2D"]
+script = ExtResource("1_run")
+
+[node name="Floor" type="StaticBody2D" parent="."]
+position = Vector2(480, 490)
+
+[node name="Collider" type="CollisionShape2D" parent="Floor"]
+shape = SubResource("FloorShape")
+
+[node name="Pilot" type="CharacterBody2D" parent="."]
+position = Vector2(136, 320)
+
+[node name="Collider" type="CollisionShape2D" parent="Pilot"]
+shape = SubResource("PilotShape")
+
+[node name="HUD" type="Label" parent="."]
+offset_left = 52.0
+offset_top = 38.0
+theme_override_colors/font_color = Color(0.37, 0.97, 0.77, 1)
+theme_override_font_sizes/font_size = 24
+text = "SIGNAL RUN     /     00"
+
+[node name="Controls" type="Label" parent="."]
+offset_left = 52.0
+offset_top = 476.0
+theme_override_colors/font_color = Color(0.72, 0.78, 0.94, 1)
+text = "LEFT / RIGHT    Move                         SPACE    Jump                         ESC    Return to Relay"

@@ -1,0 +1,25 @@
+; Rebot Relay | a 24 fps cinematic and standalone export test.
+config_version=5
+
+[application]
+config/name="Relay"
+config/features=PackedStringArray("4.9", "C#", "GL Compatibility")
+run/main_scene="res://Relay.tscn"
+
+[display]
+window/size/viewport_width=960
+window/size/viewport_height=540
+window/stretch/mode="canvas_items"
+
+[dotnet]
+project/assembly_name="Relay"
+project/prefer_csharp=true
+
+[editor_plugins]
+enabled=PackedStringArray("res://addons/rebot_timeline/plugin.cfg")
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+anti_aliasing/quality/msaa_3d=2
+environment/defaults/default_clear_color=Color(0.018, 0.026, 0.075, 1)

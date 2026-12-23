@@ -1,0 +1,6 @@
+.godot/
+!NuGet.Config
+*.csproj.user
+*.suo
+*.userprefs
+.vs/
