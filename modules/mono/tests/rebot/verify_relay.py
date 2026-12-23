@@ -71,6 +71,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("editor", type=Path)
     parser.add_argument("--export-to", type=Path)
+    parser.add_argument("--graph", type=Path, help="Real debug capture with edges and texture transitions")
     options = parser.parse_args()
+    if options.graph:
+        os.environ["REBOT_TEST_GRAPH"] = str(options.graph.resolve(strict=True))
     os.environ.setdefault("NUGET_PACKAGES", str(ROOT / "bin/m8-relay-cache"))
     verify(options.editor.resolve(strict=True), options.export_to.resolve() if options.export_to else None)

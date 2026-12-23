@@ -21,6 +21,32 @@ func _check() -> void:
 	if not panel:
 		push_error("Timeline dock not registered")
 		return
+	var graph := get_tree().root.find_child("RebotRenderGraph", true, false) as EditorDock
+	assert(graph)
+	if OS.has_environment("REBOT_TEST_GRAPH"):
+		graph.make_visible()
+		assert(graph.call("load_graph", OS.get_environment("REBOT_TEST_GRAPH")))
+		var rows: Dictionary = graph.get("rows")
+		var items: Dictionary = graph.get("items")
+		assert(items.size() == rows.size())
+		var transitions := 0
+		var followed := false
+		for id in rows:
+			items[id].select(0)
+			var changes: ItemList = graph.get("changes")
+			assert(changes.item_count == rows[id].textures.size())
+			transitions += changes.item_count
+			if not followed and not rows[id].next.is_empty():
+				graph.call("_follow", 0, graph.get("children_list"))
+				assert(graph.get("focus_id") == int(rows[id].next[0]))
+				followed = true
+		assert(followed and transitions > 0)
+		graph.call("_filter", "absent-kind-xyz")
+		assert(items.is_empty())
+		assert(not graph.call("load_graph", "res://project.godot"))
+		graph.call("_filter", "")
+		assert(items.size() == rows.size())
+		print("REBOT_GRAPH_OK commands=", rows.size(), " transitions=", transitions)
 	var assets := get_tree().root.find_child("RebotAssets", true, false) as EditorDock
 	assert(assets)
 	assets.make_visible()

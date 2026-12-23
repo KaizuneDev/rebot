@@ -30,6 +30,13 @@
 
 #include "rendering_device_graph.h"
 
+#ifdef DEBUG_ENABLED
+#include "core/io/dir_access.h"
+#include "core/io/file_access.h"
+#include "core/io/json.h"
+#include "core/os/os.h"
+#endif
+
 #define PRINT_RENDER_GRAPH 0
 #define FORCE_FULL_ACCESS_BITS 0
 #define PRINT_RESOURCE_TRACKER_TOTAL 0
@@ -2761,6 +2768,84 @@ void RenderingDeviceGraph::end(bool p_reorder_commands, bool p_full_barriers, RD
 		}
 
 		_run_label_command_change(r_command_buffer, -1, -1, false, false, nullptr, 0, current_label_index, current_label_level);
+
+#ifdef DEBUG_ENABLED
+		// Explicit one-shot developer capture. Only count nonempty submissions;
+		// the frame ring index is not a monotonically increasing identifier.
+		static const String capture_dir = OS::get_singleton()->get_environment("REBOT_GRAPH_CAPTURE");
+		if (unlikely(!capture_dir.is_empty())) {
+			static SafeNumeric<uint64_t> serial;
+			static const int64_t target = MAX(int64_t(1), OS::get_singleton()->get_environment("REBOT_GRAPH_SUBMISSION").to_int());
+			const uint64_t submission = serial.increment();
+			if (submission == uint64_t(target)) {
+				// Claim an unused directory; never truncate an existing project file.
+				if (!capture_dir.is_absolute_path() || DirAccess::make_dir_absolute(capture_dir) != OK) {
+					ERR_PRINT("REBOT_GRAPH_CAPTURE must name a new absolute directory under an existing parent.");
+				} else {
+					const char *types[] = { "none", "build-blas", "build-tlas", "clear-buffer", "copy-buffer", "read-buffer", "update-buffer", "compute", "trace-rays", "draw", "clear-color", "clear-depth", "copy-texture", "read-texture", "resolve", "update-texture", "timestamp", "driver" };
+					static_assert(std_size(types) == RecordedCommand::TYPE_MAX);
+					Dictionary capture;
+					capture["schema"] = 1;
+					capture["submission"] = submission;
+					capture["reordered"] = p_reorder_commands;
+					capture["full_barriers"] = p_full_barriers;
+					Array commands;
+					HashMap<uint64_t, int> texture_ids;
+					for (uint32_t order = 0; order < command_count; ++order) {
+						const RecordedCommandSort &entry = commands_sorted[order];
+						const RecordedCommand &cmd = *reinterpret_cast<const RecordedCommand *>(&command_data[command_data_offsets[entry.index]]);
+						Dictionary row;
+						row["id"] = entry.index;
+						row["level"] = p_reorder_commands ? entry.level : order;
+						row["kind"] = types[cmd.type];
+						row["label"] = cmd.label_index < 0 ? String() : String::utf8(&command_label_chars[command_label_offsets[cmd.label_index]]);
+						row["stages"] = int64_t(cmd.self_stages);
+						row["as_barriers"] = cmd.acceleration_structure_barrier_count;
+#if USE_BUFFER_BARRIERS
+						row["buffer_barriers"] = cmd.buffer_barrier_count;
+#endif
+						Array edges;
+						for (int32_t edge = cmd.adjacent_command_list_index; edge >= 0; edge = command_list_nodes[edge].next_list_index) {
+							edges.push_back(command_list_nodes[edge].command_index);
+						}
+						row["next"] = edges;
+						Array transitions;
+						auto append_transitions = [&](const LocalVector<RDD::TextureBarrier> &p_barriers, int p_start, int p_count, bool p_normalize) {
+							for (int n = 0; n < p_count; n++) {
+								const RDD::TextureBarrier &barrier = p_barriers[p_start + n];
+								// Never serialize driver handles or native addresses.
+								const uint64_t id = barrier.texture.id;
+								if (!texture_ids.has(id)) {
+									texture_ids.insert(id, texture_ids.size());
+								}
+								Dictionary change;
+								change["texture"] = texture_ids[id];
+								change["normalize"] = p_normalize;
+								change["from"] = int(barrier.prev_layout);
+								change["to"] = int(barrier.next_layout);
+								change["mip"] = barrier.subresources.base_mipmap;
+								change["mips"] = barrier.subresources.mipmap_count;
+								change["layer"] = barrier.subresources.base_layer;
+								change["layers"] = barrier.subresources.layer_count;
+								transitions.push_back(change);
+							}
+						};
+						append_transitions(command_normalization_barriers, cmd.normalization_barrier_index, cmd.normalization_barrier_count, true);
+						append_transitions(command_transition_barriers, cmd.transition_barrier_index, cmd.transition_barrier_count, false);
+						row["textures"] = transitions;
+						commands.push_back(row);
+					}
+					capture["commands"] = commands;
+					Ref<FileAccess> file = FileAccess::open(capture_dir.path_join("graph.json"), FileAccess::WRITE);
+					if (file.is_null() || !file->store_string(JSON::stringify(capture))) {
+						ERR_PRINT("Could not write Rebot render graph.");
+					} else {
+						print_line(vformat("REBOT_GRAPH submission=%d commands=%d textures=%d", submission, command_count, texture_ids.size()));
+					}
+				}
+			}
+		}
+#endif
 
 #if PRINT_DRAW_LIST_STATS
 		print_line(vformat("Draw list %d bytes", draw_list_total_size));

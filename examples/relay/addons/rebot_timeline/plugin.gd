@@ -7,6 +7,7 @@ const COLORS := [Color("8a7eff"), Color("4bdab0"), Color("66b7ff"), Color("ffb86
 const LEFT := 92.0
 const ROW := 26.0
 
+var graph: EditorDock
 var assets: EditorDock
 var dock: EditorDock
 var board: Control
@@ -52,7 +53,13 @@ func _enter_tree() -> void:
 	assets.title = "Rebot Assets"
 	assets.default_slot = EditorDock.DOCK_SLOT_BOTTOM
 	add_dock(assets)
+	graph = preload("res://addons/rebot_timeline/render_graph.gd").new()
+	graph.name = "RebotRenderGraph"
+	graph.title = "Render Graph"
+	graph.default_slot = EditorDock.DOCK_SLOT_BOTTOM
+	add_dock(graph)
 	var palette := EditorInterface.get_command_palette()
+	palette.add_command("Rebot/Render Graph", "rebot/graph", graph.make_visible)
 	palette.add_command("Rebot/Show Assets", "rebot/assets", assets.make_visible)
 	palette.add_command("Rebot/Show Timeline", "rebot/timeline", dock.make_visible)
 	scene_changed.connect(_bind_scene)
@@ -63,6 +70,9 @@ func _exit_tree() -> void:
 	if is_instance_valid(sequence):
 		sequence.pause()
 	var palette := EditorInterface.get_command_palette()
+	palette.remove_command("rebot/graph")
+	remove_dock(graph)
+	graph.queue_free()
 	palette.remove_command("rebot/assets")
 	palette.remove_command("rebot/timeline")
 	remove_dock(assets)
