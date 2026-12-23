@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -21,6 +22,9 @@ def run(directory, *args, marker=None):
     )
     elapsed = time.perf_counter() - started
     print(f"{Path(args[0]).name} {args[1]}: {elapsed:.2f} s", flush=True)
+    if marker == "REBOT_RUNTIME_OK" and os.environ.get("REBOT_PHYSX_TRACE") == "1":
+        if "REBOT_BODY_OK" not in proc.stdout or not re.search(r"REBOT_PHYSX actors=\d+ steps=\d+ contacts=[1-9]", proc.stdout):
+            raise RuntimeError(f"Missing native PhysX contacts: {proc.stdout[-2000:]}")
     if proc.returncode or "ERROR:" in proc.stdout or (marker and marker not in proc.stdout):
         print(proc.stdout[-6000:])
         raise RuntimeError(f"Failed {args}; return code {proc.returncode}; expected {marker}")
@@ -57,12 +61,16 @@ def verify_visibility(directory, executable, vulkan):
             "--resolution", "1280x720", "--audio-driver", "Dummy", *args, marker="REBOT_LAB_OK path=gpu")
 
 
-def verify(editor: Path, destination: Path | None, vulkan=False):
+def verify(editor: Path, destination: Path | None, vulkan=False, physx=False):
     if destination and destination.exists():
         raise FileExistsError("Choose an unused output directory, not a previous export")
     with tempfile.TemporaryDirectory(dir=ROOT / "bin") as temp:
         project = Path(temp)
         shutil.copytree(ROOT / "examples/relay", project, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".godot"))
+        if physx:
+            with (project / "project.godot").open("a", encoding="utf-8") as cfg:
+                cfg.write('\n[physics]\n3d/physics_engine="PhysX 5 (Experimental)"\n')
+            os.environ["REBOT_PHYSX_TRACE"] = "1"
         run(project, "dotnet", "build", "Relay.csproj", "--verbosity", "quiet")
         run(project, editor, "--headless", "--import")
         run(project, editor, "--headless", "--fixed-fps", "24", "--quit-after", "12", "--", "--verify",
@@ -107,8 +115,9 @@ if __name__ == "__main__":
     parser.add_argument("--export-to", type=Path)
     parser.add_argument("--vulkan", action="store_true", help="Require GPU visibility readbacks on Forward+ Vulkan")
     parser.add_argument("--graph", type=Path, help="Real debug capture with edges and texture transitions")
+    parser.add_argument("--physx", action="store_true", help="Require PhysX in both tested processes")
     options = parser.parse_args()
     if options.graph:
         os.environ["REBOT_TEST_GRAPH"] = str(options.graph.resolve(strict=True))
     os.environ.setdefault("NUGET_PACKAGES", str(ROOT / "bin/m8-relay-cache"))
-    verify(options.editor.resolve(strict=True), options.export_to.resolve() if options.export_to else None, options.vulkan)
+    verify(options.editor.resolve(strict=True), options.export_to.resolve() if options.export_to else None, options.vulkan, options.physx)

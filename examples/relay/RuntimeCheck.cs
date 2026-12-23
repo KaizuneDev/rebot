@@ -12,6 +12,8 @@ public partial class RuntimeCheck : Node3D
     private readonly Node3D _target = new() { Position = new Vector3(0, 0, -6) };
     private readonly StaticBody3D _wall = new() { Position = new Vector3(5, 0, -3) };
     private int _tick, _seen, _forgotten, _heard;
+    private readonly RigidBody3D _ball = new() { Position = new Vector3(10, 2, 0), ContactMonitor = true, MaxContactsReported = 4 };
+    private bool _landed;
 
     private static void Check(bool condition, string message)
     {
@@ -21,6 +23,12 @@ public partial class RuntimeCheck : Node3D
 
     public override void _Ready()
     {
+        var ground = new StaticBody3D { Position = new Vector3(10, -0.5f, 0) };
+        ground.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(6, 1, 6) } });
+        AddChild(ground);
+        _ball.AddChild(new CollisionShape3D { Shape = new SphereShape3D { Radius = 0.4f } });
+        _ball.BodyEntered += body => _landed |= body == ground;
+        AddChild(_ball);
         AddChild(_target);
         _wall.AddChild(new CollisionShape3D { Shape = new BoxShape3D() });
         AddChild(_wall);
@@ -92,9 +100,11 @@ public partial class RuntimeCheck : Node3D
                     _target.Position = new Vector3(0, 0, -6);
                     break;
             }
-            if (_tick > 21 && _received[0] && _received[1])
+            if (_tick > 90 && _received[0] && _received[1])
             {
                 Check(_sensor.InSight && _seen == 2, "reacquire");
+                Check(_landed && Mathf.Abs(_ball.Position.Y - 0.4f) < 0.06f, "rigid body contact and synchronized height");
+                GD.Print($"REBOT_BODY_OK height={_ball.Position.Y}");
                 GD.Print("REBOT_RUNTIME_OK sight=2 occluded=1 forgotten=1 hearing=1 enet_clients=2 replies=2");
                 GetTree().Quit();
             }
