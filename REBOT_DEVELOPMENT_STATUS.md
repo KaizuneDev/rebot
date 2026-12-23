@@ -1,5 +1,24 @@
 # Rebot development status
 
+## Production tools — feature/production-tools
+
+**Functional with limitations, Windows x64 development build.** See [comparison and measurements](REBOT_COMPETITIVE_BENCHMARK.md). Prior milestone entries below remain historical.
+
+- Native editor: select Rebot Dark or Rebot Light in Editor Settings → Interface → Theme. The Modern generator shares semantic surface, text and interaction colors with the Hub. Existing custom/legacy choices are retained. System-follow selects Rebot presets. This is not a replacement of every inherited panel. The Italian editor catalog gained 90 messages; the rendered Italian launcher was inspected. Untranslated UI, including add-on text, remains in English.
+- Hub → Downloads: enable network access in Preferences when appropriate. Supply a **direct** HTTPS package URL (no redirects, maximum 1 GiB) and a trusted independent SHA-256 digest. Queue, pause dispatch, resume, retry or cancel the current transfer. Closing the Hub does not preserve pending tasks or signed URLs. Verified archives are staged under editor data → Rebot/Downloads and can be used offline. Staging does not imply a signature, archive safety, installation or rollback. Never execute unknown packages. The official releases link opens a browser. A temporary isolated integration test held two requests, rejected a deliberately wrong hash, canceled that failed entry, accepted a 23,213-byte ZIP and verified byte equality and cleanup. The harness is not part of the shipping build.
+- Render graph: single forward dependency-level pass for existing earlier-to-later edges. Concurrent shader cache creation checks directory access after mkdir. Ray-query capable devices can build an instance without hit shaders. This is an experimental RD path, not ray-traced lighting in Forward+. See the reproducible visibility test below.
+- In a **built Relay project**, use command palette → Rebot/Show Assets or Rebot/Show Timeline. These docks belong to the Relay plugin, not all projects. Assets pages through EditorFileSystem's inventory, rebuilding an in-memory view on change with a time budget. It can search paths/types, filter, favorite and inspect dependencies, request native previews and supply drag data. Search/sort and selected dependency resolution are synchronous; this is not a large-project performance certification. Headless QA checked the real scene file, audio dependency and favorite. Graphical previews and drag/drop need manual tests.
+- Timeline: drag primary cues, snap using the Sequence inspector, add cuts/sounds/events at the current frame with the plus buttons and right-click added cues to remove them. Repeated cue times coalesce. Cuts alternate between two cameras. Scrub samples without audio or event delivery. Forward jumps evaluate each crossed event in order, while audio starts only within the source's duration. One audio player retriggers, not a polyphonic mixer. Locks, mute and loop are in the inspector. No clip splitting, nested edits or sample-accurate scheduling. Tests cover two cycles, duplicate/out-of-range markers, seek parity, mute, editor undo/redo and saved cue data.
+- Relay: F3 toggles measurements. Escape switches to the 2D sample. The optional runtime check uses one managed target sensor, sight cone, collision mask, memory, heard/acquired/forgotten signals and real 3D raycasts. It also exchanges two reliable messages through two loopback ENet clients and a server in the same process. No claim of AI framework, remote multiplayer or WebRTC parity. The sensor expects its origin clear of its own colliders.
+
+### Next acceptance gates
+
+1. Finish Hub partial-transfer recovery, signed update manifests, rollback, package history, safe cache tools, preview gallery, full localization, DPI matrix and platform checks. Test actual user gesture flows on disposable data.
+2. Profile large incremental imports; add duplicate detection, persistent reverse references and missing/changed-asset regression coverage. Validate accessible drag/drop and custom layouts beyond the two sample docks.
+3. Stress render graph barriers, visibility, RT shader reflection and animated TLAS on additional hardware with validation layers. Profile representative scenes with controlled runs. Resolve the diagnostic before integrating any RT visual effect.
+4. PhysX integration has not started in code. Pin and build CPU SDK, implement the 3D server adapter and run backend comparison tests before switching defaults. CUDA support is a separate gate. No change to 2D backend.
+5. Complete controller variants, Animator and cinematic clip tools, sample-clock mixer/DSP graph, VFX authoring, procedural tools, AI/ML and network workflows, codecs, cross-platform builds and independent release QA. No new stable or public release.
+
 ## Project Hub
 
 Windows x64 managed editor, development build, not a release candidate. Run the editor with `--project-manager`.

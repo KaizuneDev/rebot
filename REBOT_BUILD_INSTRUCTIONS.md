@@ -88,3 +88,23 @@ Get-FileHash bin/PrivatePreview/*.zip -Algorithm SHA256
 ```
 
 Extract each archive into a fresh directory. Run the console player with `--headless --fixed-fps 24 --quit-after 12 -- --verify` from the game directory. A successful local run is not an independent Windows installation test. The preview packages use sorted members and fixed archive timestamps but the underlying binaries and NuGet files may vary across builds.
+
+## Production tools regression
+
+Use the incremental or clean managed build above. Run from repository root with an unused output directory. The verifier creates a disposable project and runs editor, player, 3D sensor, loopback ENet and editor-dock assertions. It does not modify sample source scenes. Allow loopback UDP. Keep the entire export directory together.
+
+```powershell
+$editor = (Resolve-Path bin/godot.windows.editor.x86_64.mono.console.exe).Path
+.\.venv\Scripts\python.exe modules/mono/tests/rebot/verify_relay.py $editor --export-to bin/RelayFreshCheck
+if ($LASTEXITCODE -ne 0) { throw 'Relay verification failed' }
+.\bin\RelayFreshCheck\Relay.console.exe --rendering-method forward_plus --rendering-driver vulkan --resolution 1280x720 --audio-driver Dummy -- --profile-relay
+```
+
+For inline GPU query testing use an imported, managed-built Relay project and the whole test script path. The test reads actual mesh geometry. A skip on unsupported hardware **is not a pass**. Look for `REBOT_VISIBILITY_OK` and investigate any shader diagnostics. No Python or trainer is needed by the player.
+
+```powershell
+$test = (Resolve-Path modules/mono/tests/rebot/check_visibility.gd).Path
+dotnet build examples/relay/Relay.csproj
+& $editor --headless --path examples/relay --import
+& $editor --path examples/relay --rendering-method forward_plus --rendering-driver vulkan --audio-driver Dummy --quit-after 120 --script $test
+```

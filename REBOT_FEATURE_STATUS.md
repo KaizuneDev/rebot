@@ -18,7 +18,10 @@ Scope is Rebot work, not an inventory of inherited class names. “Complete” r
 | Signal Run movement, native 2D contacts and floor query | Complete | Supported with limitations |
 | Windows portable Hub project location registration, migration and fallback | Complete | Supported with limitations |
 | Native Hub navigation, preferences, local template gallery and project cards | Functional but incomplete | Experimental |
-| Full workspace presets, design-scale testing, download queue and per-project asset inventory | Not implemented | Not implemented |
+| Shared Modern presets, Italian Hub additions and verified ZIP staging | Functional with limitations | Experimental |
+| Relay asset inventory, cue editor, F3 frame meter and Windows managed export | Functional with limitations | Experimental |
+| Inline Vulkan query test, managed perception and two loopback clients | Experimental | Experimental |
+| Full workspace presets, design-scale testing, safe update installation | Not implemented | Not implemented |
 | Multiple-camera film authoring, nested clips and frame-accurate offline audio | Not implemented | Not implemented |
 | Public NuGet and GitHub publication | Blocked | Not implemented |
 
