@@ -25,6 +25,15 @@ func _check() -> void:
 	assert(graph)
 	if OS.has_environment("REBOT_TEST_GRAPH"):
 		graph.make_visible()
+		var picker: EditorFileDialog = graph.get("picker")
+		var open: Button
+		for button in graph.find_children("*", "Button", true, false):
+			if button.text == "Open graph":
+				open = button
+		assert(open)
+		open.pressed.emit()
+		assert(picker.visible)
+		picker.hide()
 		assert(graph.call("load_graph", OS.get_environment("REBOT_TEST_GRAPH")))
 		var rows: Dictionary = graph.get("rows")
 		var items: Dictionary = graph.get("items")
@@ -63,7 +72,19 @@ func _check() -> void:
 	assert(assets.get("details").text.contains("Chime.wav"))
 	assets.get("star").button_pressed = true
 	assert(assets.get("favorites").has("res://Relay.tscn"))
-	print("REBOT_ASSETS_OK inventory=1 dependencies=Chime.wav favorite=true")
+	search.text = "Chime.wav"
+	assets.call("refresh")
+	catalog.get_root().get_first_child().select(0)
+	await get_tree().process_frame
+	var references: ItemList = assets.get("references")
+	var linked := false
+	for index in references.item_count:
+		if references.get_item_metadata(index) == "res://Relay.tscn":
+			references.item_activated.emit(index)
+			linked = true
+			break
+	assert(linked and assets.get("selected") == "res://Relay.tscn")
+	print("REBOT_ASSETS_OK inventory=1 dependencies=Chime.wav favorite=true reverse=Relay.tscn")
 	panel.make_visible()
 	EditorInterface.edit_node(root)
 	for i in 5:

@@ -24,7 +24,7 @@ func _ready() -> void:
 	layout.add_child(bar)
 	var choose := Button.new()
 	choose.text = "Open graph"
-	choose.pressed.connect(func(): picker.popup_file_dialog())
+	choose.pressed.connect(func(): picker.popup_centered_ratio(0.72))
 	bar.add_child(choose)
 	picker.access = EditorFileDialog.ACCESS_FILESYSTEM
 	picker.file_mode = EditorFileDialog.FILE_MODE_OPEN_FILE

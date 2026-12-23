@@ -36,6 +36,13 @@
 				Returns the number of files in this directory.
 			</description>
 		</method>
+		<method name="get_file_dependencies" qualifiers="const">
+			<return type="PackedStringArray" />
+			<param index="0" name="idx" type="int" />
+			<description>
+				Returns the editor's cached direct dependencies of the file at index [param idx], without reopening the file. Resource UIDs are resolved to paths. Unresolved UIDs are omitted; use [method ResourceLoader.get_dependencies] for a fresh inspection including unresolved identifiers.
+			</description>
+		</method>
 		<method name="get_file_import_is_valid" qualifiers="const">
 			<return type="bool" />
 			<param index="0" name="idx" type="int" />

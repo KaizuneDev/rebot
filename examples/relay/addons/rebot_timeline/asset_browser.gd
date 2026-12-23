@@ -5,6 +5,9 @@ extends EditorDock
 
 const PAGE := 80
 var entries: Dictionary = {}
+var users := {}
+var has_index := false
+var references := ItemList.new()
 var matched: Array[String] = []
 var revision := 0
 var page := 0
@@ -74,6 +77,11 @@ func _ready() -> void:
 	details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(details)
+	references.tooltip_text = "Direct users of this asset. Activate a row to inspect a referring resource."
+	references.visible = false
+	references.custom_minimum_size.y = 80 * EditorInterface.get_editor_scale()
+	references.item_activated.connect(_follow_reference)
+	side.add_child(references)
 	favorites = EditorInterface.get_editor_settings().get_project_metadata("rebot", "favorites", PackedStringArray())
 	EditorInterface.get_resource_filesystem().filesystem_changed.connect(_changed)
 	_changed()
@@ -90,6 +98,8 @@ func _rebuild(token: int) -> void:
 		return # The next filesystem_changed will deliver the finished inventory.
 	var dirs: Array[EditorFileSystemDirectory] = [fs.get_filesystem()]
 	var next: Dictionary = {}
+	var reverse := {}
+	var supported := fs.get_filesystem().has_method("get_file_dependencies")
 	var deadline := Time.get_ticks_usec() + 1500
 	while not dirs.is_empty():
 		var directory: EditorFileSystemDirectory = dirs.pop_back()
@@ -100,12 +110,20 @@ func _rebuild(token: int) -> void:
 		for index in directory.get_file_count():
 			var path := directory.get_file_path(index)
 			next[path] = String(directory.get_file_type(index))
+			if supported:
+				var links: PackedStringArray = directory.call("get_file_dependencies", index)
+				for target in links:
+					if not reverse.has(target):
+						reverse[target] = {}
+					reverse[target][path] = true
 			if Time.get_ticks_usec() >= deadline:
 				await get_tree().process_frame
 				if not is_inside_tree() or revision != token or not is_instance_valid(directory) or fs.is_scanning():
 					return
 				deadline = Time.get_ticks_usec() + 1500
 	entries = next
+	users = reverse
+	has_index = supported
 	refresh()
 
 func _category(kind: String) -> int:
@@ -136,6 +154,8 @@ func _page() -> void:
 	list.clear()
 	selected = ""
 	star.disabled = true
+	references.clear()
+	references.visible = false
 	preview.texture = null
 	details.text = "Select a resource to inspect its dependencies."
 	var root := list.create_item()
@@ -178,8 +198,30 @@ func _select() -> void:
 			elif parts.size() > 2:
 				path = parts[2]
 		details.text += ("" if FileAccess.file_exists(path) else "Missing: ") + path + "\n"
+	references.clear()
+	if has_index:
+		var sources: Array = users.get(selected, {}).keys()
+		sources.sort()
+		details.text += "\nDirect users: %d" % sources.size()
+		for source: String in sources:
+			var index := references.add_item(source.trim_prefix("res://"))
+			references.set_item_metadata(index, source)
+	references.visible = references.item_count > 0
 	if DisplayServer.get_name() != "headless":
 		EditorInterface.get_resource_previewer().queue_resource_preview(selected, self, &"_preview", revision)
+
+func _follow_reference(index: int) -> void:
+	var target: String = references.get_item_metadata(index)
+	if not entries.has(target):
+		return
+	filter.select(0)
+	search.text = target
+	refresh()
+	var position := matched.find(target)
+	if position >= 0:
+		page = floori(float(position) / PAGE)
+		_page()
+		list.get_root().get_child(position % PAGE).select(0)
 
 func _preview(path: String, texture: Texture2D, _small: Texture2D, token: int) -> void:
 	if is_inside_tree() and selected == path and token == revision:
