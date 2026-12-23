@@ -16,21 +16,7 @@ Use the **managed editor built from this checkout** with a .NET 10 runtime and a
 
 Newly generated C# project files request `<EnableRebotBehaviours>true</EnableRebotBehaviours>`. This is separate from the language preference. On a compatible existing project, opt in explicitly inside a PropertyGroup, or omit the property to keep the base type out of compilation. The legacy migration path does not set it. Only use standard GodotSharp bindings and the bundled source generators. The alternate `EnableGodotDotNetPreview` path is not covered. This is a source-level API compiled into the game assembly; there is not yet a shared Rebot ABI across separate game assemblies.
 
-**Development packages:** the fork currently shares the upstream `4.9.0-dev` NuGet identities. Do not publish or mix these packages with another build. The test runner below uses a fresh package cache, a project-scoped local package source and package mapping. To develop a game manually, resolve the Godot packages from the checkout's `bin/GodotSharp/Tools/nupkgs` folder; the stock upstream SDK does not contain Rebot components. For a fresh test project, use the `NuGet.Config` pattern below next to its project file, substituting the absolute local directory. Do not overwrite an existing configuration. Start the editor and build from a shell with a fresh project-specific `NUGET_PACKAGES` directory if another dev package is cached. The example only permits Microsoft packages from the public source; add any other game dependencies explicitly.
-
-```xml
-<configuration>
-  <packageSources>
-    <clear />
-    <add key="local" value="ABSOLUTE_PATH_TO_LOCAL_NUPKGS" />
-    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
-  </packageSources>
-  <packageSourceMapping>
-    <packageSource key="local"><package pattern="Godot*" /></packageSource>
-    <packageSource key="nuget.org"><package pattern="Microsoft.*" /></packageSource>
-  </packageSourceMapping>
-</configuration>
-```
+**Milestone 8 packages:** the current SDK is `Rebot.SDK/1.0.0-dev.8`. It depends on Rebot.Engine, Rebot.Generators and, only for Debug, Rebot.Editor. Legacy GodotSharp managed binding names are intentional. Use the local source, configuration and compatibility guidance in [build instructions](REBOT_BUILD_INSTRUCTIONS.md). The ten Rebot templates are offered only with the project C# preference on and require the opt-in SDK. On existing projects, check the SDK and behaviour property before using a Rebot template.
 
 Generate the C# solution from the editor, attach a C# script to a Node, replace the default Node template with a partial class matching the file name, then build and play. Example `Spin.cs` as a child of a Node2D:
 

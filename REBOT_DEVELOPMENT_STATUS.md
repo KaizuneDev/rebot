@@ -1,5 +1,7 @@
 # Rebot development status
 
+**Current: [Milestone 8](REBOT_MILESTONE_8.md) · [Feature register](REBOT_FEATURE_STATUS.md) · [Release gates](REBOT_RELEASE_CHECKLIST.md).** The earlier baseline and next steps below are retained as historical evidence, not the latest status.
+
 [Roadmap](REBOT_ROADMAP.md) · [Audit](REBOT_ARCHITECTURE.md) · [Changelog](REBOT_CHANGELOG.md)
 
 Status applies only to the stated Rebot deliverable, not to upstream capabilities. Unlisted requested features are **NOT STARTED**. Vocabulary: NOT STARTED, RESEARCH, ARCHITECTURE, IN DEVELOPMENT, IMPLEMENTED, TESTED, PRODUCTION READY.

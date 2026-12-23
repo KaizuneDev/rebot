@@ -1,76 +1,31 @@
-# Godot Engine
-
 <p align="center">
-  <a href="https://godotengine.org">
-    <img src="misc/logo/logo_outlined.svg" width="400" alt="Godot Engine logo">
-  </a>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="misc/logo/logo.svg">
+    <img src="misc/logo/logo_outlined.svg" width="390" alt="Rebot Engine">
+  </picture>
 </p>
 
-## 2D and 3D cross-platform game engine
+# Rebot Engine · development preview
 
-**[Godot Engine](https://godotengine.org) is a feature-packed, cross-platform
-game engine to create 2D and 3D games from a unified interface.** It provides a
-comprehensive set of [common tools](https://godotengine.org/features), so that
-users can focus on making games without having to reinvent the wheel. Games can
-be exported with one click to a number of platforms, including the major desktop
-platforms (Linux, macOS, Windows), mobile platforms (Android, iOS), as well as
-Web-based platforms and [consoles](https://godotengine.org/consoles).
+An open-source [Godot](https://github.com/godotengine/godot) fork exploring C# gameplay and cinematic production in the same editor. This is development source, **not a released 1.0 product**. Start with the [Windows build and export guide](REBOT_BUILD_INSTRUCTIONS.md). No public binary or NuGet installation is promised.
 
-## Free, open source and community-driven
+![Relay: four seconds of engine-rendered animation with a camera cut](misc/logo/rebot-relay.webp)
 
-Godot is completely free and open source under the very permissive [MIT license](https://godotengine.org/license).
-No strings attached, no royalties, nothing. The users' games are theirs, down
-to the last line of engine code. Godot's development is fully independent and
-community-driven, empowering users to help shape their engine to match their
-expectations. It is supported by the [Godot Foundation](https://godot.foundation/)
-not-for-profit.
+*Relay* is a 24 fps, 96-frame scene captured through Vulkan Forward+ in this checkout. The preview is silent. The [project](examples/relay/project.godot) includes the original audio cue, two cameras, editable animation curves, an experimental timeline dock and a managed event handler. Press Enter to replay, Escape to switch to the native 2D game, and Space to jump.
 
-Before being open sourced in [February 2014](https://github.com/godotengine/godot/commit/0b806ee0fc9097fa7bda7ac0109191c9c5e0a1ac),
-Godot had been developed by [Juan Linietsky](https://github.com/reduz) and
-[Ariel Manzur](https://github.com/punto-) for several years as an in-house
-engine, used to publish several work-for-hire titles.
+## What is here
 
-![Screenshot of a 3D scene in the Godot Engine editor](https://raw.githubusercontent.com/godotengine/godot-design/master/screenshots/editor_tps_demo_1920x1080.jpg)
+- C# preference for new managed projects, with GDScript retained. [RebotBehaviour and Inspector attributes](REBOT_CSHARP.md) compile into opt-in games.
+- Private [Rebot SDK packages](modules/mono/REBOT_SDK.md), ten script templates and a project-scoped feed example. The runtime retains upstream binding and project-format compatibility identifiers.
+- A sample timeline plugin for one animated clip, a camera cut, one audio cue and an event. It uses AnimationPlayer; it is **not** a general NLE, an Animator replacement or a full film studio.
+- Existing scene, rendering, animation, native 2D and physics systems remain available. A new PhysX default, dedicated VFX graph, ML toolkit, new video decoders and turnkey native WebRTC are not included.
 
-## Getting the engine
+## Development and evidence
 
-### Binary downloads
+[Milestone report](REBOT_MILESTONE_8.md) · [Feature status](REBOT_FEATURE_STATUS.md) · [Release gates](REBOT_RELEASE_CHECKLIST.md) · [Architecture](REBOT_ARCHITECTURE.md) · [Roadmap](REBOT_RELEASE_ROADMAP.md) · [Changes](REBOT_CHANGELOG.md)
 
-Official binaries for the Godot editor and the export templates can be found
-[on the Godot website](https://godotengine.org/download).
+For inherited APIs consult the [upstream documentation](https://docs.godotengine.org/en/latest/). Report Rebot-specific problems to the [fork](https://github.com/KaizuneDev/rebot/issues), including commit, platform, driver and minimal reproduction. Check [contribution guidance](CONTRIBUTING.md) for inherited coding conventions.
 
-### Compiling from source
+## License and credits
 
-[See the official docs](https://docs.godotengine.org/en/latest/engine_details/development/compiling)
-for compilation instructions for every supported platform.
-
-## Community and contributing
-
-Godot is not only an engine but an ever-growing community of users and engine
-developers. The main community channels are listed [on the homepage](https://godotengine.org/community).
-
-The best way to get in touch with the core engine developers is to join the
-[Godot Contributors Chat](https://chat.godotengine.org).
-
-To get started contributing to the project, see the [contributing guide](CONTRIBUTING.md).
-This document also includes guidelines for reporting bugs.
-
-## Documentation and demos
-
-The official documentation is hosted on [Read the Docs](https://docs.godotengine.org).
-It is maintained by the Godot community in its own [GitHub repository](https://github.com/godotengine/godot-docs).
-
-The [class reference](https://docs.godotengine.org/en/latest/classes/)
-is also accessible from the Godot editor.
-
-We also maintain official demos in their own [GitHub repository](https://github.com/godotengine/godot-demo-projects)
-as well as the [Asset Store](https://store.godotengine.org/).
-
-There are also a number of other
-[learning resources](https://docs.godotengine.org/en/latest/community/tutorials.html)
-provided by the community, such as text and video tutorials, demos, etc.
-Consult the [community channels](https://godotengine.org/community)
-for more information.
-
-[![Code Triagers Badge](https://www.codetriage.com/godotengine/godot/badges/users.svg)](https://www.codetriage.com/godotengine/godot)
-[![Translate on Weblate](https://hosted.weblate.org/widgets/godot-engine/-/godot/svg-badge.svg)](https://hosted.weblate.org/engage/godot-engine/?utm_source=widget)
+MIT. Rebot builds on the work of the Godot Engine contributors, Juan Linietsky and Ariel Manzur. Keep the [license](LICENSE.txt), [authors](AUTHORS.md), [donors](DONORS.md), [third-party declarations](COPYRIGHT.txt) and [dependency notes](THIRD_PARTY_LICENSES.md). Rebot is an independent fork, not an official Godot build.

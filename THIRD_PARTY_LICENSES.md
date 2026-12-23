@@ -10,3 +10,7 @@ The inherited engine is MIT licensed. Preserve the complete [license](LICENSE.tx
 | PhysX, GPU upscalers, native WebRTC, media decoders/encoders, training and inference runtimes | Not added | No approval implied. Pin version, source and checksum; verify plugins, optional GPU binaries and platform SDKs separately. |
 
 Before merging a dependency: record exact artifact and provenance, SPDX expression and license files, build flags, linkage and transitive packages. Document notice, source, replacement/relinking, modification and redistribution obligations. Check territories and patents separately for codecs, and platform-store rules for runtime downloads. Test a build without the dependency. Generate the release inventory from actual binaries and packages, not just this index. Do not copy proprietary editor artwork or branding.
+
+### Milestone 8 additions
+
+No new middleware dependency. Original Rebot graphics, procedural audio, geometric scene and in-engine capture are part of this fork. The four private packages retain inherited copyright and include the MIT license. Windows local game staging copies the Microsoft.NETCore.App.Runtime.win-x64 license and third-party notices from the matching resolved runtime pack (10.0.16 on the validation machine). This does not complete the review of the managed editor tools, platform support libraries, optional dependencies or binary distribution. The private archives are not cleared for publication.
