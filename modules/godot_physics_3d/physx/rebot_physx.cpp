@@ -8,7 +8,7 @@
 #include <cooking/PxCooking.h>
 
 #include "../godot_physics_server_3d.h"
-#include "../joints/godot_pin_joint_3d.h"
+#include "rebot_constraints.h"
 #include "core/config/project_settings.h"
 #include "core/os/os.h"
 #include "servers/physics_3d/physics_server_3d_wrap_mt.h"
@@ -39,10 +39,25 @@ PxFilterFlags filter(PxFilterObjectAttributes, PxFilterData a, PxFilterObjectAtt
 	flags = PxPairFlag::eCONTACT_DEFAULT |
 			PxPairFlag::eNOTIFY_TOUCH_FOUND | PxPairFlag::eNOTIFY_TOUCH_PERSISTS |
 			PxPairFlag::eNOTIFY_CONTACT_POINTS;
-	return PxFilterFlag::eDEFAULT;
+	return (a.word2 || b.word2) ? PxFilterFlag::eCALLBACK : PxFilterFlag::eDEFAULT;
 }
 
-struct World final : PxSimulationEventCallback {
+struct World final : PxSimulationEventCallback, PxSimulationFilterCallback {
+	// A snapshot of the exception list is stable while the server is locked.
+	// Only pairs involving a body with exceptions pay for this callback.
+	PxFilterFlags pairFound(PxU64, PxFilterObjectAttributes, PxFilterData, const PxActor *a, const PxShape *,
+			PxFilterObjectAttributes, PxFilterData, const PxActor *b, const PxShape *, PxPairFlags &) override {
+		const auto *first = static_cast<const GodotBody3D *>(a->userData);
+		const auto *second = static_cast<const GodotBody3D *>(b->userData);
+		if (first->has_exception(second->get_self()) || second->has_exception(first->get_self())) {
+			return PxFilterFlag::eSUPPRESS;
+		}
+		return PxFilterFlag::eDEFAULT;
+	}
+
+	void pairLost(PxU64, PxFilterObjectAttributes, PxFilterData, PxFilterObjectAttributes, PxFilterData, bool) override {}
+	bool statusChange(PxU64 &, PxPairFlags &, PxFilterFlags &) override { return false; }
+
 	PxScene *scene = nullptr;
 	HashMap<GodotBody3D *, PxRigidActor *> actors;
 	LocalVector<PxJoint *> joints;
@@ -76,6 +91,15 @@ struct World final : PxSimulationEventCallback {
 			PxContactPairPoint points[32];
 			const PxU32 size = pair.extractContacts(points, 32);
 			contacts += size;
+			auto *body = static_cast<GodotBody3D *>(header.actors[0]->userData);
+			GodotSpace3D *space = body->get_space();
+			if (space->is_debugging_contacts()) {
+				for (PxU32 n = 0; n < size; ++n) {
+					if (points[n].position.isFinite()) {
+						space->add_debug_contact(gd(points[n].position));
+					}
+				}
+			}
 			for (int side = 0; side < 2; ++side) {
 				auto *a = static_cast<GodotBody3D *>(header.actors[side]->userData);
 				auto *b = static_cast<GodotBody3D *>(header.actors[1 - side]->userData);
@@ -221,7 +245,7 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 			}
 			shape->userData = reinterpret_cast<void *>(uintptr_t(i));
 			shape->setLocalPose(local);
-			shape->setSimulationFilterData(PxFilterData(b->get_collision_layer(), b->get_collision_mask(), 0, 0));
+			shape->setSimulationFilterData(PxFilterData(b->get_collision_layer(), b->get_collision_mask(), b->get_exceptions().size(), 0));
 			const bool attached = actor->attachShape(*shape);
 			shape->release();
 			if (!attached) {
@@ -234,7 +258,19 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 			if (mode == PS3DE::BODY_MODE_KINEMATIC) {
 				moving->setRigidBodyFlag(PxRigidBodyFlag::eKINEMATIC, true);
 			} else {
-				if (!PxRigidBodyExt::setMassAndUpdateInertia(*moving, b->mass)) {
+				if (mode == PS3DE::BODY_MODE_RIGID) {
+					// Use the same inertia eigensystem as Rebot's torque integrator.
+					const Vector3 inertia = b->get_inv_inertia().inverse();
+					if (!inertia.is_finite() || !Math::is_finite(b->mass) || b->mass <= 0) {
+						return false;
+					}
+					moving->setMass(b->mass);
+					moving->setCMassLocalPose(px(Transform3D(b->principal_inertia_axes_local, b->get_center_of_mass_local())));
+					moving->setMassSpaceInertiaTensor(px(inertia));
+					if (trace) {
+						print_line(vformat("REBOT_MASS m=%s center=%s moments=%s", moving->getMass(), gd(moving->getCMassLocalPose().p), gd(moving->getMassSpaceInertiaTensor())));
+					}
+				} else if (!PxRigidBodyExt::setMassAndUpdateInertia(*moving, b->mass)) {
 					return false;
 				}
 				moving->setRigidBodyFlag(PxRigidBodyFlag::eENABLE_SPECULATIVE_CCD, b->is_continuous_collision_detection_enabled());
@@ -256,7 +292,8 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 			return nullptr;
 		}
 		Array signature;
-		HashSet<GodotPinJoint3D *> pins;
+		HashSet<GodotJoint3D *> joints;
+		LocalVector<RebotJoint> plans;
 		signature.push_back(space->get_solver_iterations());
 		for (GodotCollisionObject3D *obj : space->get_objects()) {
 			if (obj->get_type() == GodotCollisionObject3D::TYPE_AREA) {
@@ -269,6 +306,20 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 			signature.push_back(b->get_self());
 			signature.push_back(int(b->get_mode()));
 			signature.push_back(b->mass);
+			if (b->get_mode() == PS3DE::BODY_MODE_RIGID) {
+				const Vector3 inv = b->get_inv_inertia();
+				if (!inv.is_finite() || inv[inv.min_axis_index()] <= 0 || !b->get_center_of_mass_local().is_finite() || !b->principal_inertia_axes_local.is_rotation()) {
+					return nullptr;
+				}
+				signature.push_back(inv);
+				signature.push_back(b->principal_inertia_axes_local);
+				signature.push_back(b->get_center_of_mass_local());
+			}
+			const VSet<RID> &exceptions = b->get_exceptions();
+			signature.push_back(exceptions.size());
+			for (int i = 0; i < exceptions.size(); i++) {
+				signature.push_back(exceptions[i]);
+			}
 			signature.push_back(b->get_friction());
 			signature.push_back(b->get_bounce());
 			signature.push_back(b->get_collision_layer());
@@ -296,20 +347,16 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 				if (!joint) {
 					continue;
 				}
-				if (joint->get_type() != PS3DE::JOINT_TYPE_PIN) {
-					return nullptr;
-				}
-				auto *pin = static_cast<GodotPinJoint3D *>(joint);
-				pins.insert(pin);
+				joints.insert(joint);
 			}
 		}
-		for (auto *pin : pins) {
-			signature.push_back(pin->get_self());
-			signature.push_back(pin->get_body_ptr()[0]->get_self());
-			signature.push_back(pin->get_body_ptr()[1]->get_self());
-			signature.push_back(pin->get_position_a());
-			signature.push_back(pin->get_position_b());
-			signature.push_back(pin->is_disabled_collisions_between_bodies());
+		for (auto *joint : joints) {
+			RebotJoint plan;
+			if (!plan.read(joint, signature)) {
+				WARN_PRINT_ONCE("Unsupported PhysX joint configuration: using the native compatibility solver for the entire space.");
+				return nullptr;
+			}
+			plans.push_back(plan);
 		}
 		if (worlds.has(space)) {
 			if (worlds[space]->topology == signature) {
@@ -324,6 +371,7 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 		desc.gravity = PxVec3(0); // Rebot integrates forces, area overrides and damping exactly once.
 		desc.cpuDispatcher = dispatcher;
 		desc.filterShader = filter;
+		desc.filterCallback = world;
 		desc.simulationEventCallback = world;
 		world->scene = sdk->createScene(desc);
 		if (!world->scene) {
@@ -334,25 +382,27 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 				return nullptr;
 			}
 		}
-		for (auto *pin : pins) {
-			auto **a = world->actors.getptr(pin->get_body_ptr()[0]);
-			auto **b = world->actors.getptr(pin->get_body_ptr()[1]);
+		for (const RebotJoint &plan : plans) {
+			auto **a = world->actors.getptr(plan.source->get_body_ptr()[0]);
+			auto **b = world->actors.getptr(plan.source->get_body_ptr()[1]);
 			if (!a || !b) {
 				return nullptr;
 			}
-			auto *j = PxSphericalJointCreate(*sdk, *a, PxTransform(px(pin->get_position_a())), *b, PxTransform(px(pin->get_position_b())));
-			if (!j) {
+			auto *joint = plan.create(*sdk, *a, *b, px(plan.a), px(plan.b));
+			if (!joint) {
 				return nullptr;
 			}
-			j->setConstraintFlag(PxConstraintFlag::eCOLLISION_ENABLED, !pin->is_disabled_collisions_between_bodies());
-			world->joints.push_back(j);
+			joint->setConstraintFlag(PxConstraintFlag::eCOLLISION_ENABLED, !plan.source->is_disabled_collisions_between_bodies());
+			world->joints.push_back(joint);
+			if (trace) {
+				print_line(vformat("REBOT_JOINT type=%s", String(joint->getConcreteTypeName())));
+			}
 		}
 		return world;
 	}
 
 	void advance(World &world, GodotSpace3D *space, real_t delta) {
 		space->lock();
-		space->setup();
 		space->set_last_step(delta);
 		int moving = 0;
 		for (const auto &entry : world.actors) {
@@ -479,6 +529,8 @@ public:
 		_update_shapes();
 		active_objects = island_count = collision_pairs = 0;
 		for (auto *space : active_spaces) {
+			// Drain pending mass and shape updates before comparing the topology.
+			space->setup();
 			World *world = prepare(space);
 			if (!world) {
 				retire(space);

@@ -135,6 +135,8 @@ public:
 	}
 
 	void set_param(PS3DE::ConeTwistJointParam p_param, real_t p_value);
+	const Transform3D &get_frame_a() const { return m_rbAFrame; }
+	const Transform3D &get_frame_b() const { return m_rbBFrame; }
 	real_t get_param(PS3DE::ConeTwistJointParam p_param) const;
 
 	float get_applied_force() const;

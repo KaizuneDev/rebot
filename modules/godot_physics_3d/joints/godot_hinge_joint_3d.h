@@ -103,6 +103,8 @@ public:
 	real_t get_hinge_angle();
 
 	void set_param(PS3DE::HingeJointParam p_param, real_t p_value);
+	const Transform3D &get_frame_a() const { return m_rbAFrame; }
+	const Transform3D &get_frame_b() const { return m_rbBFrame; }
 	real_t get_param(PS3DE::HingeJointParam p_param) const;
 
 	void set_flag(PS3DE::HingeJointFlag p_flag, bool p_value);
