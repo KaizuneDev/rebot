@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from xml.sax.saxutils import quoteattr
 
 FIXTURES = Path(__file__).resolve().parent
 
@@ -50,8 +51,51 @@ def check(editor: Path, work: Path) -> None:
             raise RuntimeError(f"Failed check: {marker}")
 
     run(str(editor), "--headless", "--editor", "--quit-after", "180", marker="REBOT: language checks passed")
-    if not (project / "RebotCheck.csproj").is_file():
-        raise RuntimeError("The C# editor failed to generate a project")
+    csproj = project / "RebotCheck.csproj"
+    if "<EnableRebotBehaviours>true</EnableRebotBehaviours>" not in csproj.read_text(encoding="utf-8"):
+        raise RuntimeError("New C# project did not opt in to the component SDK")
+
+    packages = editor.parent / "GodotSharp" / "Tools" / "nupkgs"
+    (project / "NuGet.Config").write_text(
+        '<configuration><packageSources><clear/>'
+        f'<add key="local" value={quoteattr(str(packages))}/>'
+        '<add key="nuget.org" value="https://api.nuget.org/v3/index.json"/>'
+        '</packageSources><packageSourceMapping>'
+        '<packageSource key="local"><package pattern="Godot*"/></packageSource>'
+        '<packageSource key="nuget.org"><package pattern="Microsoft.*"/></packageSource>'
+        '</packageSourceMapping></configuration>',
+        encoding="utf-8",
+    )
+    # A project without the new property must still own its namespace. The test
+    # defines the same type so that an unexpected SDK compile item fails the build.
+    generated = csproj.read_text(encoding="utf-8")
+    legacy = project / "Existing.cs"
+    legacy.write_text("namespace RebotEngine { public class RebotBehaviour {} }", encoding="utf-8")
+    csproj.write_text(generated.replace("<EnableRebotBehaviours>true</EnableRebotBehaviours>", ""), encoding="utf-8")
+    run("dotnet", "build", "RebotCheck.csproj", "--verbosity", "quiet")
+    legacy.unlink()
+    csproj.write_text(generated, encoding="utf-8")
+    for filename in ("RebotProbe.cs", "RebotCheck.cs"):
+        shutil.copyfile(FIXTURES / filename, project / filename)
+    (project / "check.tscn").write_text(
+        '[gd_scene format=3]\n'
+        '[ext_resource type="Script" path="res://RebotCheck.cs" id="1"]\n'
+        '[ext_resource type="Script" path="res://RebotProbe.cs" id="2"]\n'
+        '[node name="Main" type="Node"]\nscript = ExtResource("1")\n'
+        '[node name="Off" type="Node" parent="."]\nscript = ExtResource("2")\nEnabled = false\n',
+        encoding="utf-8",
+    )
+    run("dotnet", "build", "RebotCheck.csproj", "--verbosity", "quiet")
+    run(
+        str(editor),
+        "--headless",
+        "--fixed-fps",
+        "60",
+        "--quit-after",
+        "450",
+        "res://check.tscn",
+        marker="REBOT: lifecycle checks passed",
+    )
 
 
 if __name__ == "__main__":

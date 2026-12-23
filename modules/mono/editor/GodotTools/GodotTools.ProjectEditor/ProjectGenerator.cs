@@ -14,7 +14,7 @@ namespace GodotTools.ProjectEditor
 
         public static string GodotMinimumRequiredTfm => "net10.0";
 
-        public static ProjectRootElement GenGameProject(string name)
+        public static ProjectRootElement GenGameProject(string name, bool enableRebotBehaviours = false)
         {
             if (name.Length == 0)
                 throw new ArgumentException("Project name is empty.", nameof(name));
@@ -31,6 +31,9 @@ namespace GodotTools.ProjectEditor
             net10.Condition = " '$(GodotTargetPlatform)' == 'android' ";
 
             mainGroup.AddProperty("EnableDynamicLoading", "true");
+            // The legacy project migrator also calls this method. Never opt it in implicitly.
+            if (enableRebotBehaviours)
+                mainGroup.AddProperty("EnableRebotBehaviours", "true");
 
             string sanitizedName = IdentifierUtils.SanitizeQualifiedIdentifier(name, allowEmptyIdentifiers: true);
 
@@ -48,7 +51,7 @@ namespace GodotTools.ProjectEditor
 
             string path = Path.Combine(dir, name + ".csproj");
 
-            var root = GenGameProject(name);
+            var root = GenGameProject(name, enableRebotBehaviours: true);
 
             // Save (without BOM)
             root.Save(path, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));

@@ -28,6 +28,11 @@
     <DisableImplicitGodotSharpReferences>true</DisableImplicitGodotSharpReferences>
   </PropertyGroup>
 
+  <!-- Only opt-in games using the standard bindings compile the Rebot base type. -->
+  <ItemGroup Condition=" '$(EnableRebotBehaviours)' == 'true' and '$(EnableGodotDotNetPreview)' != 'true' ">
+    <Compile Include="$(MSBuildThisFileDirectory)RebotComponents.cs" Link="RebotEngine/RebotComponents.cs" />
+  </ItemGroup>
+
   <!-- GodotSharp references -->
   <ItemGroup Condition=" '$(DisableImplicitGodotGeneratorReferences)' != 'true' ">
     <PackageReference Include="Godot.SourceGenerators" IsImplicitlyDefined="true" Version="$(PackageVersion_Godot_SourceGenerators)" ReferenceOutputAssembly="false" PrivateAssets="all" />
