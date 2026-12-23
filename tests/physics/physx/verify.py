@@ -12,27 +12,46 @@ ROOT = Path(__file__).resolve().parents[3]
 PX = "PhysX 5 (Experimental)"
 
 
-def exercise(editor, backend, fixture):
+def exercise(editor, backend, fixture, hz=60):
     with tempfile.TemporaryDirectory(dir=ROOT / "bin") as temp:
         folder = Path(temp)
         shutil.copyfile(fixture, folder / "scene.gd")
         (folder / "project.godot").write_text(
-            f'config_version=5\n[physics]\n3d/physics_engine="{backend}"\ncommon/physics_ticks_per_second=60\n',
+            f'config_version=5\n[physics]\n3d/physics_engine="{backend}"\ncommon/physics_ticks_per_second={hz}\n',
             encoding="utf-8",
         )
         run = subprocess.run(
-            [editor, "--headless", "--path", temp, "--fixed-fps", "60", "--quit-after", "600", "--script", "res://scene.gd"],
+            [editor, "--headless", "--path", temp, "--fixed-fps", str(hz), "--quit-after", "600", "--script", "res://scene.gd"],
             env=dict(os.environ, REBOT_PHYSX_TRACE="1"), capture_output=True, timeout=90, text=True, encoding="utf-8",
             errors="replace",
         )
         output = run.stdout + run.stderr
         print(backend, fixture.name, output[-1800:], flush=True)
-        if run.returncode or any(term in output for term in ("ERROR:", "WARNING:", "fallback", "PxError", "invalid parameter")):
+        recovery = fixture.name == "space_recovery.gd"
+        warnings = [line for line in output.splitlines() if "WARNING:" in line]
+        if recovery:
+            if len(warnings) != 2 or not all(any(msg in line for line in warnings) for msg in (
+                    "Unsupported PhysX collider", "using GodotPhysics3D for this space")) or "REBOT_RECOVERED" not in output:
+                raise RuntimeError("Expected a diagnosed fallback and restoration")
+        if run.returncode or (warnings and not recovery) or any(term in output for term in ("ERROR:", "fallback", "PxError", "invalid parameter")):
             raise RuntimeError("Scene failed or backend fell back")
         reports = re.findall(r"REBOT_PHYSX actors=(\d+) steps=(\d+) contacts=(\d+) joints=(\d+) cooked=(\d+)", output)
         if backend == PX and not any(int(s) > 60 and int(c) > 0 for a, s, c, j, k in reports):
             raise RuntimeError("No PhysX contact evidence")
-        if fixture.name == "physics_parity.gd":
+        if recovery:
+            return
+        if fixture.name == "ccd_stress.gd":
+            stats = json.loads(next(line[10:] for line in output.splitlines() if line.startswith("REBOT_CCD ")))
+            if stats["hz"] != hz or stats["shots"] != 128 or stats["contacted"] != 128 or stats["invalid"] or stats["tunneled"]:
+                raise RuntimeError(stats)
+        elif fixture.name == "parity_extended.gd":
+            expected = ["REBOT_EXTENDED ticks=185", "m=2.0 center=(0.1, 0.0, 0.0) moments=(2.0, 3.0, 4.0)",
+                        "m=3.0 center=(0.1, 0.0, 0.0) moments=(4.0, 5.0, 6.0)"]
+            for kind in ("Fixed", "Spherical", "Prismatic", "Revolute", "D6"):
+                expected.append(f"REBOT_JOINT type=Px{kind}Joint")
+            if not all(item in output for item in expected) or not any(int(j) == 6 for a, s, c, j, k in reports):
+                raise RuntimeError("Missing native joint or mass property evidence")
+        elif fixture.name == "physics_parity.gd":
             report = json.loads(next(line[13:] for line in output.splitlines() if line.startswith("REBOT_PARITY ")))
             if not (report["contacts"] and report["entered"] == report["exited"] == 1 and report["backend"] == backend
                     and 0.35 < report["motion_fraction"] < 0.48 and 0.32 < report["rest_y"] < 0.46 and report["ticks"] == 180
@@ -52,4 +71,8 @@ if __name__ == "__main__":
     for name in (PX, "GodotPhysics3D", "Jolt Physics"):
         for scene in (ROOT / "modules/mono/tests/rebot/physics_parity.gd", Path(__file__).with_name("server_scene.gd")):
             exercise(args.editor.resolve(strict=True), name, scene)
-    print("REBOT_PHYSX_OK backends=3 scenes=6")
+    for fixture in ("parity_extended.gd", "space_recovery.gd"):
+        exercise(args.editor.resolve(), PX, Path(__file__).with_name(fixture))
+    for rate in (30, 60, 120):
+        exercise(args.editor.resolve(), PX, Path(__file__).with_name("ccd_stress.gd"), rate)
+    print("REBOT_PHYSX_OK backends=3 scenes=11")
