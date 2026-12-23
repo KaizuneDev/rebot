@@ -74,11 +74,20 @@ def archive_inventory(folder, cache):
                 item = Path(entry)
                 if entry.startswith(("/", "\\")) or "\\" in entry or ".." in item.parts or ":" in entry:
                     raise ValueError(f"Invalid archive path: {entry}")
-                if item.name.lower().startswith(("physxgpu", "freeglut", "avcodec-", "libvlc")) or item.suffix.lower() in (".key", ".pfx", ".pem"):
+                if item.name.lower().startswith((
+                    "physxgpu",
+                    "freeglut",
+                    "avcodec-",
+                    "libvlc",
+                )) or item.suffix.lower() in (".key", ".pfx", ".pem"):
                     raise ValueError(f"Unexpected restricted input: {entry}")
                 with package.open(entry) as stream:
                     fingerprint = hashlib.file_digest(stream, "sha256").hexdigest()
-                components.append({"type": "file", "name": f"{name}/{entry}", "hashes": [{"alg": "SHA-256", "content": fingerprint}]})
+                components.append({
+                    "type": "file",
+                    "name": f"{name}/{entry}",
+                    "hashes": [{"alg": "SHA-256", "content": fingerprint}],
+                })
                 if entry.endswith(".deps.json"):
                     for key, dep in json.loads(package.read(entry))["libraries"].items():
                         component, version = key.rsplit("/", 1)
@@ -88,17 +97,23 @@ def archive_inventory(folder, cache):
                             record.update(nuget_info(component, version, cache))
                         managed[key] = record
     components.extend(managed[k] for k in sorted(managed))
-    components.append({"type": "library", "name": "PhysX CPU", "version": "5.7.0",
-                       "externalReferences": [{"type": "vcs", "url": f"https://github.com/NVIDIA-Omniverse/PhysX/tree/{PIN}"}],
-                       "licenses": [{"license": {"id": "BSD-3-Clause"}}]})
+    components.append({
+        "type": "library",
+        "name": "PhysX CPU",
+        "version": "5.7.0",
+        "externalReferences": [{"type": "vcs", "url": f"https://github.com/NVIDIA-Omniverse/PhysX/tree/{PIN}"}],
+        "licenses": [{"license": {"id": "BSD-3-Clause"}}],
+    })
     # The source inventory is distinct from observed archive members. Do not
     # imply that e.g. Linux development headers ship in the Windows player.
     for root in inventory():
         for sub in root.get("components", []):
             components.append({
-                "type": "library", "group": "source/" + root["name"],
+                "type": "library",
+                "group": "source/" + root["name"],
                 "properties": [{"name": "rebot:evidence", "value": "vendored source, not proof of linkage"}],
-                "name": sub["name"], "version": sub["version"],
+                "name": sub["name"],
+                "version": sub["version"],
                 "externalReferences": [{"type": "website", "url": sub["upstream"]}],
                 "licenses": [{"license": {"name": sub["declared_license"]}}],
             })
@@ -126,9 +141,15 @@ def main():
         components = archive_inventory(args.archives, args.cache)
         print("Checked archive sets and components:", len(components))
         if args.write_sbom:
-            bom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
-                   "metadata": {"component": {"type": "application", "name": "Rebot Windows private QA", "version": VERSION}},
-                   "components": components}
+            bom = {
+                "bomFormat": "CycloneDX",
+                "specVersion": "1.6",
+                "version": 1,
+                "metadata": {
+                    "component": {"type": "application", "name": "Rebot Windows private QA", "version": VERSION}
+                },
+                "components": components,
+            }
             with args.write_sbom.open("x", encoding="utf-8", newline="\n") as out:
                 json.dump(bom, out, indent=2, sort_keys=True)
                 out.write("\n")

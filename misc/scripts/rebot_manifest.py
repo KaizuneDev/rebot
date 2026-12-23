@@ -39,7 +39,12 @@ def group_entries(group, section):
             description = version[1] if version else None
         if not description or not homepage or not license_name:
             raise ValueError(f"Incomplete nested declaration: {group}/{key}")
-        entries.append({"name": key, "version": description, "upstream": homepage[1], "declared_license": license_name[1]})
+        entries.append({
+            "name": key,
+            "version": description,
+            "upstream": homepage[1],
+            "declared_license": license_name[1],
+        })
     if not entries:
         raise ValueError(f"Missing declarations under {group}")
     return entries
@@ -51,7 +56,9 @@ def indexed_sources():
     def git(*args):
         return subprocess.check_output(["git", *args], cwd=ROOT)
 
-    if git("diff", "--name-only", "--", "thirdparty") or git("ls-files", "--others", "--exclude-standard", "--", "thirdparty"):
+    if git("diff", "--name-only", "--", "thirdparty") or git(
+        "ls-files", "--others", "--exclude-standard", "--", "thirdparty"
+    ):
         raise ValueError("Unstaged or untracked vendor inputs; review before inventory")
     table = {}
     for entry in git("ls-files", "--stage", "-z", "--", "thirdparty").split(b"\0"):
@@ -132,15 +139,26 @@ def describe(export):
                 raise ValueError(f"Unexpected player file: {name}")
             files[item.relative_to(export).as_posix()] = digest(item)
     data = "data_Relay_windows_x86_64/"
-    for name in ["Relay.exe", "Relay.console.exe", "Relay.pck", data + "Relay.dll", data + "GodotSharp.dll",
-                 data + "coreclr.dll", data + "hostfxr.dll", data + "hostpolicy.dll"]:
+    for name in [
+        "Relay.exe",
+        "Relay.console.exe",
+        "Relay.pck",
+        data + "Relay.dll",
+        data + "GodotSharp.dll",
+        data + "coreclr.dll",
+        data + "hostfxr.dll",
+        data + "hostpolicy.dll",
+    ]:
         if name not in files or not (export / name).stat().st_size:
             raise ValueError(f"Invalid Windows export: {name}")
     libraries = json.loads((export / data / "Relay.deps.json").read_text(encoding="utf-8-sig"))["libraries"]
     config = json.loads((export / data / "Relay.runtimeconfig.json").read_text(encoding="utf-8-sig"))
     frameworks = config["runtimeOptions"]["includedFrameworks"]
     runtime = next(f["version"] for f in frameworks if f["name"] == "Microsoft.NETCore.App")
-    if f"Rebot.Engine/{VERSION}" not in libraries or f"runtimepack.Microsoft.NETCore.App.Runtime.win-x64/{runtime}" not in libraries:
+    if (
+        f"Rebot.Engine/{VERSION}" not in libraries
+        or f"runtimepack.Microsoft.NETCore.App.Runtime.win-x64/{runtime}" not in libraries
+    ):
         raise ValueError("Mismatched runtime or Rebot version")
     packages = {}
     for identity in PACKAGES:
@@ -155,11 +173,18 @@ def describe(export):
                 raise ValueError(package.name)
         packages[package.name] = digest(package)
     return {
-        "schema": 1, "channel": "unsigned-local-qa", "target": "win-x64", "sdk": VERSION,
-        "player_sha256": files, "development_package_sha256": packages,
-        "managed_libraries": sorted(libraries), "frameworks": frameworks,
+        "schema": 1,
+        "channel": "unsigned-local-qa",
+        "target": "win-x64",
+        "sdk": VERSION,
+        "player_sha256": files,
+        "development_package_sha256": packages,
+        "managed_libraries": sorted(libraries),
+        "frameworks": frameworks,
         "source_inventory_not_linkage": inventory(),
-        "notices_sha256": {name: digest(ROOT / name) for name in ("LICENSE.txt", "COPYRIGHT.txt", "thirdparty/README.md")},
+        "notices_sha256": {
+            name: digest(ROOT / name) for name in ("LICENSE.txt", "COPYRIGHT.txt", "thirdparty/README.md")
+        },
     }
 
 
@@ -180,8 +205,10 @@ def main():
         with args.manifest.open("x", encoding="utf-8", newline="\n") as output:
             json.dump(report, output, indent=2, sort_keys=True)
             output.write("\n")
-    print(f"{'Verified' if args.verify else 'Recorded'} {len(report['player_sha256'])} player files, "
-          f"{len(report['development_package_sha256'])} packages, {len(report['source_inventory_not_linkage'])} source roots")
+    print(
+        f"{'Verified' if args.verify else 'Recorded'} {len(report['player_sha256'])} player files, "
+        f"{len(report['development_package_sha256'])} packages, {len(report['source_inventory_not_linkage'])} source roots"
+    )
 
 
 if __name__ == "__main__":

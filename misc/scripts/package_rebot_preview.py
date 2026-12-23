@@ -52,10 +52,25 @@ def package(export, runtime_notices, output):
     if not any(export.rglob("Relay.dll")) or any(export.rglob("GodotSharpEditor.dll")):
         raise ValueError("Managed player dependency check failed")
     output.mkdir(parents=True, exist_ok=False)
-    licenses = {name: ROOT / name for name in ("LICENSE.txt", "COPYRIGHT.txt", "AUTHORS.md", "THIRD_PARTY_LICENSES.md", "THIRD_PARTY_NOTICES.txt", "REBOT_THIRD_PARTY_LICENSES.md")}
-    sources = subprocess.check_output(
-        ["git", "ls-files", "-z", "--", "examples/relay", "REBOT_*.md", "README.md", "misc/logo"], cwd=ROOT
-    ).decode().split("\0")
+    licenses = {
+        name: ROOT / name
+        for name in (
+            "LICENSE.txt",
+            "COPYRIGHT.txt",
+            "AUTHORS.md",
+            "THIRD_PARTY_LICENSES.md",
+            "THIRD_PARTY_NOTICES.txt",
+            "REBOT_THIRD_PARTY_LICENSES.md",
+        )
+    }
+    sources = (
+        subprocess
+        .check_output(
+            ["git", "ls-files", "-z", "--", "examples/relay", "REBOT_*.md", "README.md", "misc/logo"], cwd=ROOT
+        )
+        .decode()
+        .split("\0")
+    )
     editor = {name: ROOT / name for name in sources if name}
     editor.update(licenses)
     # Carry the Windows template separately; never bundle the local editor data directory.
@@ -103,7 +118,9 @@ def package(export, runtime_notices, output):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("export", type=Path, help="Verified Relay Windows export directory")
-    parser.add_argument("runtime_notices", type=Path, help="Matching Microsoft.NETCore.App.Runtime.win-x64 NuGet directory")
+    parser.add_argument(
+        "runtime_notices", type=Path, help="Matching Microsoft.NETCore.App.Runtime.win-x64 NuGet directory"
+    )
     parser.add_argument("destination", type=Path, help="New private staging directory")
     args = parser.parse_args()
     package(args.export.resolve(strict=True), args.runtime_notices.resolve(strict=True), args.destination)

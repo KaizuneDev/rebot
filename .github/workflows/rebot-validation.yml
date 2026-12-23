@@ -115,10 +115,31 @@ jobs:
           test "$(uname -m)" = "${{ matrix.arch }}"
           python -m pip install scons==4.11.1
           for target in editor template_release; do
-            scons -j4 platform=${{ matrix.platform }} arch=${{ matrix.arch }} target="$target" optimize=none debug_symbols=no module_mono_enabled=yes ${{ matrix.extra }}
+            log="$RUNNER_TEMP/rebot-$target.log"
+            if ! scons -j4 platform=${{ matrix.platform }} arch=${{ matrix.arch }} target="$target" optimize=none debug_symbols=no module_mono_enabled=yes ${{ matrix.extra }} 2>&1 | tee "$log"; then
+              python - "$log" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          lines = Path(sys.argv[1]).read_text(errors="replace").splitlines()
+          failures = [s for s in lines if re.search(r"error:|fatal:|scons: \*\*\*|undefined reference|killed signal|no space left", s, re.I)]
+          for line in (failures or lines[-3:])[:12]:
+              print("::error title=Native compilation::" + line[:500].replace("%", "%25"))
+          PY
+              exit 1
+            fi
           done
           editor=bin/godot.${{ matrix.platform }}.editor.${{ matrix.arch }}.mono
           "$editor" --headless --generate-mono-glue ./modules/mono/glue
           python modules/mono/build_scripts/build_assemblies.py --godot-output-dir ./bin
           python modules/mono/tests/rebot/physics_parity.py "$editor"
           python modules/mono/tests/rebot/verify_relay.py "$editor"
+      - name: Retain compiler diagnostics
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-log-${{ matrix.host }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/rebot-*.log
+          if-no-files-found: warn
+          retention-days: 14
