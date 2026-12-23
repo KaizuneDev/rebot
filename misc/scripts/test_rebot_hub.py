@@ -84,6 +84,45 @@ def check(editor, root):
     launch("changed location after restart", changed, previous=profile)
     launch("legacy path migration", chosen, {LEGACY: str(chosen)})
     launch("current path wins", chosen, {LEGACY: str(changed), KEY: str(chosen)})
+
+    def recovery_profile(name):
+        folder = root / name
+        folder.mkdir()
+        for file in editor.parent.glob("*.exe"):
+            os.link(file, folder / file.name)
+        (folder / "_sc_").touch()
+        shutil.copytree(editor.parent / "GodotSharp", folder / "GodotSharp", copy_function=os.link)
+        data = folder / "editor_data"
+        data.mkdir()
+        return folder, data
+
+    def recover(folder):
+        result = subprocess.run(
+            [folder / editor.name, "--headless", "--project-manager", "--quit-after", "5"],
+            cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            encoding="utf-8", errors="replace", timeout=90,
+        )
+        if result.returncode or "<null>" in result.stdout or 'setting "_default_project_path" does not exist' in result.stdout:
+            raise RuntimeError(result.stdout)
+        return result.stdout
+
+    blocked, data = recovery_profile("unavailable")
+    for name in ("Rebot", "Projects"):
+        (data / name).write_text("keep", encoding="utf-8")
+    diagnostic = recover(blocked)
+    if "ERROR:" in diagnostic or any((data / name).read_text() != "keep" for name in ("Rebot", "Projects")):
+        raise RuntimeError(f"Hub did not tolerate unavailable storage: {diagnostic}")
+    print("PASS: no available directory; no files replaced", flush=True)
+
+    broken, data = recovery_profile("broken")
+    original = b"[gd_resource type=\"EditorSettings\" format=3]\n[resource]\n_default_project_path = ["
+    settings = data / "editor_settings-4.9.tres"
+    settings.write_bytes(original)
+    diagnostic = recover(broken)
+    if not any(f.read_bytes() == original for f in data.glob(settings.name + ".recovery-*")):
+        raise RuntimeError(f"No intact backup of damaged profile: {diagnostic}")
+    print("PASS: damaged settings backed up", flush=True)
+    launch("restart after damaged settings", None, previous=broken)
     if os.name == "nt":
         protected = root / "read only"
         protected.mkdir()
