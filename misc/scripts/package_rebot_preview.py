@@ -10,7 +10,8 @@ from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[2]
 BIN = ROOT / "bin"
-VERSION = ElementTree.parse(ROOT / "modules/mono/SdkPackageVersions.props").findtext(".//RebotPackageVersion")
+# Source checks run before the managed build creates SdkPackageVersions.props.
+VERSION = ElementTree.parse(ROOT / "examples/relay/Relay.csproj").getroot().attrib["Sdk"].split("/", 1)[1]
 PACKAGES = ("Rebot.SDK", "Rebot.Generators", "Rebot.Engine", "Rebot.Editor")
 
 
@@ -40,6 +41,9 @@ def archive(destination, members):
 
 
 def package(export, runtime_notices, output):
+    generated = ElementTree.parse(ROOT / "modules/mono/SdkPackageVersions.props").findtext(".//RebotPackageVersion")
+    if generated != VERSION:
+        raise ValueError("Relay SDK pin and built SDK version disagree")
     if not VERSION or "-dev." not in VERSION:
         raise ValueError("Only local development versions are accepted")
     for name in ("Relay.exe", "Relay.pck", "Relay.console.exe"):
