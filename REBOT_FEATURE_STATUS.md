@@ -16,7 +16,9 @@ Scope is Rebot work, not an inventory of inherited class names. “Complete” r
 | Windows x64 managed export and standalone Relay smoke | Complete | Supported with limitations |
 | Cross-platform release and public distribution | Blocked | Not implemented |
 | Signal Run movement, native 2D contacts and floor query | Complete | Supported with limitations |
-| Full workspace presets, design-scale testing and Project Manager template gallery | Not implemented | Not implemented |
+| Windows portable Hub project location registration, migration and fallback | Complete | Supported with limitations |
+| Native Hub navigation, preferences, local template gallery and project cards | Functional but incomplete | Experimental |
+| Full workspace presets, design-scale testing, download queue and per-project asset inventory | Not implemented | Not implemented |
 | Multiple-camera film authoring, nested clips and frame-accurate offline audio | Not implemented | Not implemented |
 | Public NuGet and GitHub publication | Blocked | Not implemented |
 
