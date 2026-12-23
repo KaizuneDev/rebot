@@ -7,6 +7,7 @@ const COLORS := [Color("8a7eff"), Color("4bdab0"), Color("66b7ff"), Color("ffb86
 const LEFT := 92.0
 const ROW := 26.0
 
+var assets: EditorDock
 var dock: EditorDock
 var board: Control
 var status: Label
@@ -14,6 +15,8 @@ var buttons: Array[Button] = []
 var sequence: Node
 var drag_row := -1
 var drag_target := -1
+var extra_keys := [&"", &"cuts", &"strikes", &"markers"]
+var zoom := 1.0
 
 
 func _enter_tree() -> void:
@@ -23,9 +26,9 @@ func _enter_tree() -> void:
 	dock.default_slot = EditorDock.DOCK_SLOT_BOTTOM
 	var layout := VBoxContainer.new()
 	dock.add_child(layout)
-	var controls := HBoxContainer.new()
+	var controls := HFlowContainer.new()
 	layout.add_child(controls)
-	for action in ["Restart", "Play", "Pause", "Previous", "Next"]:
+	for action in ["Restart", "Play", "Pause", "Previous", "Next", "Cut +", "Sound +", "Event +", "Zoom +", "Zoom -"]:
 		var button := Button.new()
 		button.text = action
 		button.pressed.connect(_control.bind(action))
@@ -37,9 +40,21 @@ func _enter_tree() -> void:
 	board.custom_minimum_size = Vector2(360, ROW * 5 + 4)
 	board.draw.connect(_draw_tracks)
 	board.gui_input.connect(_track_input)
-	board.tooltip_text = "Scrub motion or ruler. Drag on Cut, Sound or Event to move a cue."
-	layout.add_child(board)
+	board.tooltip_text = "Drag to scrub or move a primary cue. Add cues at the playhead. Right-click an additional cue to remove it."
+	var scroll := ScrollContainer.new()
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(board)
+	layout.add_child(scroll)
 	add_dock(dock)
+	assets = preload("res://addons/rebot_timeline/asset_browser.gd").new()
+	assets.name = "RebotAssets"
+	assets.title = "Rebot Assets"
+	assets.default_slot = EditorDock.DOCK_SLOT_BOTTOM
+	add_dock(assets)
+	var palette := EditorInterface.get_command_palette()
+	palette.add_command("Rebot/Show Assets", "rebot/assets", assets.make_visible)
+	palette.add_command("Rebot/Show Timeline", "rebot/timeline", dock.make_visible)
 	scene_changed.connect(_bind_scene)
 	_bind_scene(EditorInterface.get_edited_scene_root())
 
@@ -47,6 +62,11 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	if is_instance_valid(sequence):
 		sequence.pause()
+	var palette := EditorInterface.get_command_palette()
+	palette.remove_command("rebot/assets")
+	palette.remove_command("rebot/timeline")
+	remove_dock(assets)
+	assets.queue_free()
 	remove_dock(dock)
 	dock.queue_free()
 
@@ -86,6 +106,36 @@ func _control(action: String) -> void:
 		"Pause": sequence.pause()
 		"Previous": sequence.seek_frame(sequence.frame - 1)
 		"Next": sequence.seek_frame(sequence.frame + 1)
+		"Cut +": _edit_extra(1, sequence.frame, true)
+		"Sound +": _edit_extra(2, sequence.frame, true)
+		"Event +": _edit_extra(3, sequence.frame, true)
+		"Zoom +", "Zoom -":
+			zoom = clampf(zoom * (2.0 if action == "Zoom +" else 0.5), 1.0, 32.0)
+			board.custom_minimum_size.x = 360.0 * zoom * EditorInterface.get_editor_scale()
+
+
+func _edit_extra(row: int, target: int, adding: bool) -> void:
+	if target < 0 or sequence.locked & (1 << (row - 1)):
+		return
+	var key: StringName = extra_keys[row]
+	var old: PackedInt32Array = sequence.get(key)
+	var updated := old.duplicate()
+	if adding:
+		if sequence.cues(row).has(target):
+			return
+		updated.append(target)
+		updated.sort()
+	else:
+		var index := updated.find(target)
+		if index < 0:
+			return
+		updated.remove_at(index)
+	var history := get_undo_redo()
+	history.create_action("Edit Rebot cues", UndoRedo.MERGE_DISABLE, sequence)
+	history.add_do_property(sequence, key, updated)
+	history.add_undo_property(sequence, key, old)
+	history.commit_action()
+	sequence.seek_frame(maxi(0, sequence.frame))
 
 
 func _pixel(index: int) -> float:
@@ -115,6 +165,10 @@ func _draw_tracks() -> void:
 		if i == 2:
 			length = minf(right - x, _pixel(roundi(sequence.audio.stream.get_length() * sequence.fps)) - LEFT)
 		board.draw_rect(Rect2(x, top, maxf(4, length), 21), Color(COLORS[i], 0.68))
+		if i > 0:
+			for cue in sequence.get(extra_keys[i]):
+				if cue >= 0 and cue < sequence.duration:
+					board.draw_rect(Rect2(_pixel(cue) - 2, top, 5, 21), COLORS[i])
 	var head := _pixel(maxi(0, sequence.frame))
 	board.draw_line(Vector2(head, 20), Vector2(head, 130), Color.WHITE, 2)
 
@@ -122,9 +176,20 @@ func _draw_tracks() -> void:
 func _track_input(event: InputEvent) -> void:
 	if not is_instance_valid(sequence) or not sequence.is_bound():
 		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+		var row := floori(event.position.y / ROW) - 1
+		if row > 0 and row < 4:
+			for cue in sequence.get(extra_keys[row]):
+				if absf(_pixel(cue) - event.position.x) <= 5:
+					_edit_extra(row, cue, false)
+					break
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			drag_row = clampi(floori(event.position.y / ROW) - 1, 0, 3)
+			if drag_row > 0 and sequence.locked & (1 << (drag_row - 1)):
+				drag_row = -1
+				return
 			sequence.pause()
 		elif drag_row >= 0:
 			if drag_row > 0 and drag_target >= 0:
@@ -136,6 +201,8 @@ func _track_input(event: InputEvent) -> void:
 		drag_target = roundi(clampf(fraction, 0.0, 1.0) * (sequence.duration - 1))
 		if drag_row == 0:
 			sequence.seek_frame(drag_target)
+		else:
+			drag_target = clampi(snappedi(drag_target, maxi(1, sequence.snap_frames)), 0, sequence.duration - 1)
 
 
 func _move_cue(key: StringName, value: int) -> void:

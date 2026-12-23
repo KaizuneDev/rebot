@@ -1,6 +1,6 @@
 @tool
 extends Node
-## Frame-addressed playback of one animation, a cut, an audio cue and a signal.
+## Frame-addressed animation with reversible camera state and forward-only cues.
 ## Scrubbing samples state only. Forward motion delivers each crossed cue once.
 
 signal marker_reached(frame: int)
@@ -15,6 +15,15 @@ signal marker_reached(frame: int)
 @export var wide: Camera3D
 @export var detail: Camera3D
 @export var audio: AudioStreamPlayer
+@export_group("Additional cues")
+@export var cuts := PackedInt32Array()
+@export var strikes := PackedInt32Array()
+@export var markers := PackedInt32Array()
+@export var mute_audio := false
+@export var mute_events := false
+@export var loop := false
+@export_range(1, 60) var snap_frames := 1
+@export_flags("Cut", "Sound", "Event") var locked: int = 0
 
 var frame := -1
 var playing := false
@@ -66,12 +75,38 @@ func resume() -> void:
 	_origin = frame
 	_elapsed = 0.0
 	playing = true
-	if frame >= sound_frame:
-		_play_offset(frame)
+	if not mute_audio:
+		for cue in cues(2):
+			if cue <= frame:
+				_play_offset(frame, cue)
 
 
-func _play_offset(target: int) -> void:
-	var offset := float(target - sound_frame) / fps
+func cues(track: int) -> PackedInt32Array:
+	var all: PackedInt32Array
+	var primary: int
+	match track:
+		1:
+			all = cuts.duplicate()
+			primary = cut_frame
+		2:
+			all = strikes.duplicate()
+			primary = sound_frame
+		3:
+			all = markers.duplicate()
+			primary = event_frame
+		_:
+			return PackedInt32Array()
+	all.append(primary)
+	all.sort()
+	var result := PackedInt32Array()
+	for cue in all:
+		if cue >= 0 and cue < duration and (result.is_empty() or result[-1] != cue):
+			result.append(cue)
+	return result
+
+
+func _play_offset(target: int, cue: int) -> void:
+	var offset := float(target - cue) / fps
 	if offset >= 0.0 and offset < audio.stream.get_length():
 		audio.play(offset)
 
@@ -82,7 +117,11 @@ func _sample(target: int) -> void:
 	if motion.assigned_animation != clip:
 		motion.assigned_animation = clip
 	motion.seek(float(frame) / fps, true, true)
-	var camera := wide if frame < cut_frame else detail
+	var camera := wide
+	for cut in cues(1):
+		if cut > frame:
+			break
+		camera = detail if camera == wide else wide
 	if not camera.current:
 		camera.make_current()
 
@@ -95,10 +134,14 @@ func advance_to(target: int) -> void:
 		return
 	var previous := frame
 	_sample(mini(target, duration - 1))
-	if previous < sound_frame and frame >= sound_frame:
-		_play_offset(frame)
-	if previous < event_frame and frame >= event_frame:
-		marker_reached.emit(event_frame)
+	if not mute_audio:
+		for cue in cues(2):
+			if previous < cue and cue <= frame:
+				_play_offset(frame, cue)
+	if not mute_events:
+		for cue in cues(3):
+			if previous < cue and cue <= frame:
+				marker_reached.emit(cue)
 
 
 func _process(delta: float) -> void:
@@ -106,6 +149,15 @@ func _process(delta: float) -> void:
 		return
 	_elapsed += delta
 	var target := _origin + floori(_elapsed * fps + 0.0000001)
+	if not is_bound():
+		pause()
+		return
+	while loop and target >= duration:
+		advance_to(duration - 1)
+		audio.stop()
+		frame = -1
+		target -= duration
+		_elapsed -= float(duration) / fps
 	advance_to(target)
 	if target >= duration:
 		pause()

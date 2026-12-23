@@ -10,6 +10,7 @@ public partial class Relay : RebotBehaviour
 
     private Node _sequence = null!;
     private int _events;
+    private readonly System.Collections.Generic.List<int> _markerFrames = new();
 
     public override void Awake()
     {
@@ -20,6 +21,7 @@ public partial class Relay : RebotBehaviour
     private void OnMarker(int frame)
     {
         _events++;
+        _markerFrames.Add(frame);
         GD.Print($"Relay signal {frame}: pulse {Pulse}");
         var ring = GetNode<Node3D>("Rig/Signal");
         ring.Visible = true;
@@ -100,5 +102,27 @@ public partial class Relay : RebotBehaviour
         _sequence.Call("seek_frame", 17);
         _sequence.Call("seek_frame", 75);
         Require(rig.Transform.IsEqualApprox(reference[75]) && _events == 2 && !sound.Playing, "silent seek");
+
+        _sequence.Set("cuts", new int[] { 80, 12, 48 });
+        _sequence.Set("markers", new int[] { 89, 12, 12, 60, -1, 97 });
+        _sequence.Set("strikes", new int[] { 7, 48 });
+        _markerFrames.Clear();
+        _sequence.Call("restart");
+        _sequence.Call("advance_to", 7);
+        Require(sound.Playing, "additional audio strike");
+        _sequence.Call("advance_to", 92);
+        Require(string.Join(",", _markerFrames) == "12,60,89", "crossed cues and duplicates");
+        foreach (int index in new int[] { 80, 47, 48, 11, 12 })
+        {
+            _sequence.Call("seek_frame", index);
+            Require(GetViewport().GetCamera3D() == (index is >= 12 and < 48 or >= 80 ? detail : wide), "cut parity");
+        }
+        _sequence.Set("mute_audio", true);
+        _sequence.Set("mute_events", true);
+        _sequence.Set("loop", true);
+        _sequence.Call("restart");
+        _sequence.Call("_process", 8.5);
+        Require(_sequence.Get("frame").AsInt32() == 12 && !sound.Playing && _markerFrames.Count == 3, "loop and mute");
+        GD.Print("REBOT_MULTICUE_OK loops=2 markers=3 seeks=5 cuts=3 mute=ok");
     }
 }

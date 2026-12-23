@@ -21,6 +21,23 @@ func _check() -> void:
 	if not panel:
 		push_error("Timeline dock not registered")
 		return
+	var assets := get_tree().root.find_child("RebotAssets", true, false) as EditorDock
+	assert(assets)
+	assets.make_visible()
+	for i in 15:
+		await get_tree().process_frame
+	var search := assets.find_child("SearchResources", true, false) as LineEdit
+	assert(search)
+	search.text = "Relay.tscn"
+	assets.call("refresh")
+	assert(assets.get("matched") == ["res://Relay.tscn"])
+	var catalog: Tree = assets.get("list")
+	catalog.get_root().get_first_child().select(0)
+	await get_tree().process_frame
+	assert(assets.get("details").text.contains("Chime.wav"))
+	assets.get("star").button_pressed = true
+	assert(assets.get("favorites").has("res://Relay.tscn"))
+	print("REBOT_ASSETS_OK inventory=1 dependencies=Chime.wav favorite=true")
 	panel.make_visible()
 	EditorInterface.edit_node(root)
 	for i in 5:
@@ -54,11 +71,27 @@ func _check() -> void:
 	seq.seek_frame(47)
 	next_button.pressed.emit()
 	assert(seq.frame == 48)
+	var extra_button: Button
+	for button in panel.find_children("*", "Button", true, false):
+		if button.text == "Event +":
+			extra_button = button
+	assert(extra_button)
+	extra_button.pressed.emit()
+	assert(seq.markers == PackedInt32Array([48]))
+	assert(history.undo() and seq.markers.is_empty())
+	assert(history.redo() and seq.markers == PackedInt32Array([48]))
+	seq.locked = 4
+	seq.seek_frame(25)
+	extra_button.pressed.emit()
+	assert(seq.markers == PackedInt32Array([48]))
+	seq.seek_frame(48)
 	# No 3D thumbnail can be rendered by the headless dummy driver.
 	EditorInterface.save_scene_as("res://Relay.tscn", false)
 	var saved := ResourceLoader.load("res://Relay.tscn", "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
 	var copy := saved.instantiate()
 	assert(is_equal_approx(copy.get("Pulse"), 3.5))
+	assert(copy.get_node("Sequence").markers == PackedInt32Array([48]))
 	copy.free()
+	print("REBOT_CUES_OK edit=1 lock=1 undo=1 redo=1 reload=1")
 	print("REBOT_EDITOR_OK inspector=Pulse undo=1 redo=1 saved=3.5 timeline=48")
 	get_tree().quit()
