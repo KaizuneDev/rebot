@@ -40,7 +40,10 @@ def exercise(editor, backend, fixture, hz=60):
             raise RuntimeError("No PhysX contact evidence")
         if recovery:
             return
-        if fixture.name == "ccd_stress.gd":
+        if fixture.name == "pair_filter.gd":
+            if "REBOT_FILTER ticks=240 trigger=2/2" not in output:
+                raise RuntimeError("Runtime pair filtering did not restore contacts and trigger events")
+        elif fixture.name == "ccd_stress.gd":
             stats = json.loads(next(line[10:] for line in output.splitlines() if line.startswith("REBOT_CCD ")))
             if stats["hz"] != hz or stats["shots"] != 128 or stats["contacted"] != 128 or stats["invalid"] or stats["tunneled"]:
                 raise RuntimeError(stats)
@@ -69,10 +72,11 @@ if __name__ == "__main__":
     cli.add_argument("editor", type=Path)
     args = cli.parse_args()
     for name in (PX, "GodotPhysics3D", "Jolt Physics"):
-        for scene in (ROOT / "modules/mono/tests/rebot/physics_parity.gd", Path(__file__).with_name("server_scene.gd")):
+        for scene in (ROOT / "modules/mono/tests/rebot/physics_parity.gd", Path(__file__).with_name("server_scene.gd"),
+                      Path(__file__).with_name("pair_filter.gd")):
             exercise(args.editor.resolve(strict=True), name, scene)
     for fixture in ("parity_extended.gd", "space_recovery.gd"):
         exercise(args.editor.resolve(), PX, Path(__file__).with_name(fixture))
     for rate in (30, 60, 120):
         exercise(args.editor.resolve(), PX, Path(__file__).with_name("ccd_stress.gd"), rate)
-    print("REBOT_PHYSX_OK backends=3 scenes=11")
+    print("REBOT_PHYSX_OK backends=3 scenes=14")
