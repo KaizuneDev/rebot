@@ -1,0 +1,11 @@
+# Rendering | audit and first experiments
+
+`servers/rendering/rendering_server_default.cpp` routes requests to scene and canvas systems. `renderer_scene_cull.cpp`, the occlusion implementation in `modules/raycast`, RD cluster builder and `renderer_rd/forward_clustered/render_forward_clustered.cpp` are the Forward+ profiling path. Inspect cluster occupancy, shadow redraws, draw count and pipeline misses before changing submission. `rendering_device.cpp`, its graph and device drivers already manage dependency tracking, compute, indirect calls and timestamps. Keep driver-specific handles below RD. Mobile and GLES remain separate compatibility paths.
+
+**Ray tracing is not a blank slate.** `rendering_device.h` exposes BLAS/TLAS creation/build, SBTs, pipelines and trace lists. `drivers/vulkan/rendering_device_driver_vulkan.cpp` requests acceleration structures, deferred host operations, RT pipeline and ray query extensions conditionally. Audit feature bits, limits, device address support, pipeline-library dependencies and driver enablement separately. Do not infer Forward+ effects from RD functions. First test: one opaque shadow mask with raster fallback. Validate skinned updates, lifetime across in-flight frames, resize/history invalidation, denoising and unsupported-device parity before reflections or GI. No hardware validation yet.
+
+For Low/Medium/High/Ultra/Cinematic/Custom resolve requested vs effective settings, display fallback reason, reuse existing TAA, FSR/FSR2, SSR, fog and GI paths. Do not enable new vendor SDKs by preset. Track GPU timings, resident bytes, barriers and pipeline stutter per scene.
+
+**Native 2D** stays on Node2D, CanvasItem and Transform2D through `renderer_canvas_cull.cpp` and `renderer_canvas_render_rd.cpp`, not an orthographic 3D pass. Batching and occluder buffers exist; check blend order, clipping and light masks when grouping draws. Profile sprite atlases, overdraw and instancing on RD and GLES. Retain `modules/tilemap` editing and the independent 2D physics server.
+
+VFX graph target: typed nodes lowered to spawn/update/output passes over existing particles storage; validate cycles and buffer bounds, track seeded simulation state for seek, and provide a defined non-compute fallback before enabling in a project.
