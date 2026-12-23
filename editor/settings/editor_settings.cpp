@@ -54,6 +54,7 @@
 #include "editor/file_system/editor_paths.h"
 #include "editor/inspector/editor_property_name_processor.h"
 #include "editor/project_manager/engine_update_label.h"
+#include "editor/project_manager/project_operations.h"
 #include "editor/themes/editor_theme_manager.h"
 #include "editor/translations/editor_translation.h"
 #include "main/main.h"
@@ -1367,6 +1368,14 @@ void EditorSettings::_handle_setting_compatibility() {
 	_rename_setting("interface/editor/collapse_main_menu", "interface/editor/appearance/collapse_main_menu");
 	_rename_setting("asset_library/use_threads", "asset_store/use_threads");
 	_rename_setting("interface/editors/derive_script_globals_by_name", "docks/scene_tree/derive_script_globals_by_name");
+	// Prefer a usable current key if an older file happens to contain both.
+	const Variant *root = props.has("_default_project_path") ? &props["_default_project_path"].variant : nullptr;
+	if (props.has("filesystem/directories/default_project_path")) {
+		if (root && root->get_type() == Variant::STRING && String(*root).is_absolute_path()) {
+			erase("filesystem/directories/default_project_path");
+		}
+		mark_setting_changed("_default_project_path");
+	}
 	_rename_setting("filesystem/directories/default_project_path", "_default_project_path");
 
 	// Handle renamed shortcuts.
@@ -1466,8 +1475,15 @@ void EditorSettings::create() {
 
 		singleton = ResourceLoader::load(config_file_path, "EditorSettings");
 		if (singleton.is_null()) {
-			ERR_PRINT("Could not load editor settings from path: " + config_file_path);
-			config_file_path = get_newest_settings_path();
+			// Preserve an unreadable resource before writing repaired defaults.
+			const String backup = config_file_path + ".recovery-" + itos(OS::get_singleton()->get_ticks_usec());
+			if (!FileAccess::exists(backup) && DirAccess::copy_absolute(config_file_path, backup) == OK) {
+				WARN_PRINT("Could not read editor settings. A backup is at " + backup);
+				config_file_path = get_newest_settings_path();
+			} else {
+				ERR_PRINT("Cannot back up unreadable editor settings. Leaving the original untouched: " + config_file_path);
+				config_file_path = backup + ".tres";
+			}
 			goto fail;
 		}
 
@@ -1484,6 +1500,7 @@ void EditorSettings::create() {
 #ifndef DISABLE_DEPRECATED
 		singleton->_handle_setting_compatibility();
 #endif
+		ProjectOperations::register_default_project_path();
 
 		return;
 	}
@@ -1504,6 +1521,7 @@ fail:
 	singleton->set_path(config_file_path, true);
 	singleton->save_changed_setting = true;
 	singleton->_load_defaults(extra_config);
+	ProjectOperations::register_default_project_path();
 	singleton->init_shortcuts();
 	singleton->setup_language(true);
 	singleton->setup_network();

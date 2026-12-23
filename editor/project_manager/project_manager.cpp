@@ -2073,11 +2073,14 @@ ProjectManager::ProjectManager() {
 		add_child(quick_settings_dialog);
 		quick_settings_dialog->connect("restart_required", callable_mp(this, &ProjectManager::_restart_confirmed));
 
+		const bool project_directory_ready = ProjectOperations::initialize_project_directory();
 		scan_dir = memnew(EditorFileDialog);
 		scan_dir->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
 		scan_dir->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_DIR);
 		scan_dir->set_title(TTRC("Select a Folder to Scan")); // Must be after mode or it's overridden.
-		scan_dir->set_current_dir(ProjectOperations::get_default_project_path());
+		if (project_directory_ready) {
+			scan_dir->set_current_dir(ProjectOperations::get_default_project_path());
+		}
 		add_child(scan_dir);
 		scan_dir->connect("dir_selected", callable_mp(project_list, &ProjectList::find_projects));
 
@@ -2167,6 +2170,9 @@ ProjectManager::ProjectManager() {
 		add_child(project_dialog);
 
 		error_dialog = memnew(AcceptDialog);
+		if (!project_directory_ready) {
+			callable_mp(this, &ProjectManager::_show_error).call_deferred(TTR("No writable project directory was found. Choose a different folder in Settings or when creating a project. Your existing projects are unchanged."), Size2());
+		}
 		error_dialog->set_title(TTRC("Error"));
 		add_child(error_dialog);
 
@@ -2297,14 +2303,6 @@ ProjectManager::ProjectManager() {
 		project_list->load_project_list();
 
 		Ref<DirAccess> dir_access = DirAccess::create(DirAccess::AccessType::ACCESS_FILESYSTEM);
-
-		String default_project_path = EDITOR_GET("_default_project_path");
-		if (!default_project_path.is_empty() && !dir_access->dir_exists(default_project_path)) {
-			Error error = dir_access->make_dir_recursive(default_project_path);
-			if (error != OK) {
-				ERR_PRINT("Could not create default project directory at: " + default_project_path);
-			}
-		}
 
 		String autoscan_path = EDITOR_GET("filesystem/directories/autoscan_project_path");
 		if (!autoscan_path.is_empty()) {

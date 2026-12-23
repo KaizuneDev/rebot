@@ -38,6 +38,7 @@
 #include "core/os/os.h"
 #include "core/string/ustring.h"
 #include "editor/editor_node.h"
+#include "editor/file_system/editor_paths.h"
 #include "editor/settings/editor_settings.h"
 #include "editor/themes/editor_icons.h"
 
@@ -415,10 +416,129 @@ Error ProjectOperations::edit_existing_project_settings(const HashMap<String, Va
 	return p_project_godot->save(p_path);
 }
 
-String ProjectOperations::get_default_project_path() {
-	const String path = EDITOR_GET("_default_project_path");
-	if (path.is_empty()) {
-		return OS::get_singleton()->has_environment("HOME") ? OS::get_singleton()->get_environment("HOME") : OS::get_singleton()->get_system_dir(OS::SYSTEM_DIR_DOCUMENTS);
+namespace {
+constexpr const char *PROJECT_ROOT = "_default_project_path";
+
+String normalize_project_root(const Variant &p_value) {
+	if (p_value.get_type() != Variant::STRING) {
+		return String();
 	}
-	return path;
+	String path = String(p_value).strip_edges().replace_char('\\', '/');
+	if (path.is_empty() || path.contains("://") || path.contains("<null>") || path.is_relative_path()) {
+		return String();
+	}
+#ifdef WINDOWS_ENABLED
+	const bool drive = path.length() >= 3 && is_ascii_alphabet_char(path[0]) && path[1] == ':' && path[2] == '/';
+	if (!drive && (!path.is_network_share_path() || path.split("/", false).size() < 2)) {
+		return String();
+	}
+	for (const String &part : path.substr(drive ? 3 : 2).split("/", false)) {
+		if (!part.is_valid_filename() || part.ends_with(".") || part.ends_with(" ")) {
+			return String();
+		}
+	}
+#endif
+	return path.simplify_path();
+}
+
+String standard_project_root() {
+	// Portable builds keep their defaults next to their isolated editor data.
+	EditorPaths *paths = EditorPaths::get_singleton();
+	String base = paths->is_self_contained() ? paths->get_data_dir() : OS::get_singleton()->get_system_dir(OS::SYSTEM_DIR_DOCUMENTS);
+	if (normalize_project_root(base).is_empty()) {
+		base = paths->get_data_dir();
+	}
+	return base.path_join("Rebot/Projects");
+}
+
+Error prepare_project_root(const String &p_path) {
+	if (p_path.is_empty()) {
+		return ERR_INVALID_PARAMETER;
+	}
+	// Walk up to a real ancestor. A file, an unavailable drive or an access
+	// failure is recoverable here; never try to create a filesystem root.
+	Ref<DirAccess> fs = DirAccess::create(DirAccess::ACCESS_FILESYSTEM);
+	Vector<String> missing;
+	String cursor = p_path;
+	while (!fs->dir_exists(cursor)) {
+		const String parent = cursor.get_base_dir();
+		if (parent.is_empty() || parent == cursor || fs->file_exists(cursor) || (cursor.is_network_share_path() && cursor.split("/", false).size() <= 2)) {
+			return ERR_CANT_CREATE;
+		}
+		missing.push_back(cursor);
+		cursor = parent;
+	}
+	for (int i = missing.size() - 1; i >= 0; i--) {
+		if (fs->make_dir(missing[i]) != OK && !fs->dir_exists(missing[i])) {
+			return ERR_CANT_CREATE;
+		}
+	}
+
+	// A permission bit is not sufficient on Windows. Own a new directory
+	// before opening a probe for writing so no user file can be overwritten.
+	const String probe = p_path.path_join(vformat(".rebot-check-%d-%d", OS::get_singleton()->get_process_id(), OS::get_singleton()->get_ticks_usec()));
+	if (fs->make_dir(probe) != OK) {
+		return ERR_FILE_NO_PERMISSION;
+	}
+	const String file = probe.path_join("write-test");
+	Ref<FileAccess> stream = FileAccess::open(file, FileAccess::WRITE);
+	bool writable = false;
+	if (stream.is_valid()) {
+		writable = stream->store_8(1);
+		stream->flush();
+		writable = writable && stream->get_error() == OK;
+		stream.unref();
+		writable = fs->remove(file) == OK && writable;
+	}
+	return fs->remove(probe) == OK && writable ? OK : ERR_FILE_NO_PERMISSION;
+}
+} // namespace
+
+void ProjectOperations::register_default_project_path() {
+	// Called after deserialization/migration, before the first Hub consumer.
+	// Explicitly mark repairs: EditorSettings defers its initialized flag.
+	EditorSettings *settings = EditorSettings::get_singleton();
+	const String initial = standard_project_root();
+	if (!settings->has_setting(PROJECT_ROOT) || normalize_project_root(settings->get_setting(PROJECT_ROOT)).is_empty()) {
+		settings->set_setting(PROJECT_ROOT, initial);
+		settings->mark_setting_changed(PROJECT_ROOT);
+	}
+	settings->set_initial_value(PROJECT_ROOT, initial);
+}
+
+String ProjectOperations::get_default_project_path() {
+	const String path = normalize_project_root(EDITOR_GET(PROJECT_ROOT));
+	return path.is_empty() ? standard_project_root() : path;
+}
+
+Error ProjectOperations::set_default_project_path(const String &p_path) {
+	const String path = normalize_project_root(p_path);
+	const Error err = prepare_project_root(path);
+	if (err != OK) {
+		return err;
+	}
+	EditorSettings *settings = EditorSettings::get_singleton();
+	if (settings->get_setting(PROJECT_ROOT) != Variant(path)) {
+		settings->set_setting(PROJECT_ROOT, path);
+		settings->mark_setting_changed(PROJECT_ROOT);
+	}
+	return OK;
+}
+
+bool ProjectOperations::initialize_project_directory() {
+	const String configured = get_default_project_path();
+	const String standard = standard_project_root();
+	const String fallback = EditorPaths::get_singleton()->get_data_dir().path_join("Projects");
+	HashSet<String> attempted;
+	for (const String &candidate : { configured, standard, fallback }) {
+		if (!attempted.has(candidate) && set_default_project_path(candidate) == OK) {
+			if (candidate != configured) {
+				WARN_PRINT(vformat("Project location '%s' is unavailable. Using '%s' for new projects. Existing projects have not moved.", configured, candidate));
+			}
+			EditorSettings::save();
+			return true;
+		}
+		attempted.insert(candidate);
+	}
+	return false;
 }

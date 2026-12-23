@@ -417,8 +417,6 @@ void ProjectDialog::ok_pressed() {
 		dialog_error->popup_centered();
 		return;
 	}
-	// Set the base path as default for new projects.
-	EditorSettings::get_singleton()->set("_default_project_path", project_destination_path.get_base_dir());
 
 	Error err;
 

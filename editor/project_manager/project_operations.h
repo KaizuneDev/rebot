@@ -61,5 +61,8 @@ public:
 #endif
 	static void merge_project_settings(const HashMap<String, Variant> &p_added_settings, ProjectSettings::CustomMap &r_base_settings);
 	static Error edit_existing_project_settings(const HashMap<String, Variant> &p_settings, const String &p_path, Ref<ConfigFile> p_project_godot);
+	static void register_default_project_path();
 	static String get_default_project_path();
+	static bool initialize_project_directory();
+	static Error set_default_project_path(const String &p_path);
 };
