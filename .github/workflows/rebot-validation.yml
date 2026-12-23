@@ -1,5 +1,7 @@
 name: Rebot validation
 on:
+  push:
+    branches: ['feature/production-tools']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -15,6 +17,10 @@ jobs:
       - run: python3 -m compileall -q tests/physics/physx modules/mono/tests/rebot misc/scripts/rebot_release_check.py
   windows-physics:
     needs: ledger
+    strategy:
+      fail-fast: false
+      matrix:
+        replica: [A, B]
     runs-on: windows-2025-vs2026
     timeout-minutes: 240
     steps:
@@ -23,10 +29,10 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c
         with:
-          python-version: '3.14'
+          python-version: '3.14.0'
       - uses: actions/setup-dotnet@d4c94342e560b34958eacfc5d055d21461ed1c5d
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '10.0.100'
       - run: python -m pip install scons==4.11.1
       - run: ./misc/scripts/build_physx.ps1
       - name: Build CPU solver, editor and runtime
@@ -42,7 +48,7 @@ jobs:
           ./bin/godot.windows.editor.x86_64.mono.console.exe --headless --generate-mono-glue ./modules/mono/glue
           if ($LASTEXITCODE) { exit 1 }
           python modules/mono/build_scripts/build_assemblies.py --godot-output-dir ./bin
-      - run: dotnet test modules/mono/editor/Godot.NET.Sdk/Godot.SourceGenerators.Tests/Godot.SourceGenerators.Tests.csproj -c Release --no-build --no-restore
+      - run: dotnet test modules/mono/editor/Godot.NET.Sdk/Godot.SourceGenerators.Tests/Godot.SourceGenerators.Tests.csproj -c Release
       - run: python tests/physics/physx/verify.py bin/godot.windows.editor.x86_64.mono.console.exe
       - run: python modules/mono/tests/rebot/verify_relay.py bin/godot.windows.editor.x86_64.mono.console.exe --physx --export-to bin/ci-player
       - name: Verify private packages
@@ -51,9 +57,35 @@ jobs:
           python misc/scripts/package_rebot_preview.py bin/ci-player "bin/m8-relay-cache/microsoft.netcore.app.runtime.win-x64/$runtime" bin/qa
           if ($LASTEXITCODE) { exit 1 }
           python misc/scripts/rebot_release_check.py --archives bin/qa --cache "$HOME/.nuget/packages" --write-sbom bin/qa.cdx.json
+      # No programs, DLLs or unreviewed archives leave these machines.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: evidence-${{ matrix.replica }}
+          path: |
+            bin/qa/SHA256SUMS.txt
+            bin/qa.cdx.json
+          if-no-files-found: error
+          retention-days: 14
       - name: Block unreviewed redistribution
         if: github.event_name == 'workflow_dispatch'
         run: python misc/scripts/rebot_release_check.py --archives bin/qa --cache "$HOME/.nuget/packages" --release
+  compare-unsigned:
+    needs: windows-physics
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: evidence-*
+      - name: Compare individual payloads and complete archives
+        shell: bash
+        run: |
+          set -eu
+          for replica in A B; do
+            jq -er '.components[] | select(.type == "file") | [.name, .hashes[0].content] | @tsv' \
+              "evidence-$replica/qa.cdx.json" > "$replica.tsv"
+          done
+          diff -u A.tsv B.tsv
+          diff -u evidence-{A,B}/qa/SHA256SUMS.txt
   desktop-smoke:
     needs: ledger
     strategy:
@@ -71,10 +103,10 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c
         with:
-          python-version: '3.14'
+          python-version: '3.14.0'
       - uses: actions/setup-dotnet@d4c94342e560b34958eacfc5d055d21461ed1c5d
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '10.0.100'
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libx11-dev libxcursor-dev libxinerama-dev libxrandr-dev libxi-dev libasound2-dev libpulse-dev libudev-dev libwayland-dev libwayland-bin libxkbcommon-dev libgl-dev
       - shell: bash
