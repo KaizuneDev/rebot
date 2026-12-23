@@ -349,6 +349,10 @@ EditorThemeManager::ThemeConfiguration EditorThemeManager::_create_theme_config(
 				preset_base_color = Color(0.9, 0.9, 0.9);
 				preset_contrast = light_contrast;
 				preset_icon_saturation = 1;
+			} else if (config.preset == "Rebot Night") {
+				preset_accent_color = Color(0.357, 0.941, 0.757);
+				preset_base_color = Color(0.116, 0.144, 0.210);
+				preset_contrast = 0.24;
 			} else if (config.preset == "Solarized (Dark)") {
 				preset_accent_color = Color(0.15, 0.55, 0.82);
 				preset_base_color = Color(0.03, 0.21, 0.26);
