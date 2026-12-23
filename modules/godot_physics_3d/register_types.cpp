@@ -38,6 +38,10 @@
 #include "servers/physics_3d/physics_server_3d_manager.h"
 #include "servers/physics_3d/physics_server_3d_wrap_mt.h"
 
+#ifdef REBOT_PHYSX
+PhysicsServer3D *create_rebot_physx();
+#endif
+
 static PhysicsServer3D *_createGodotPhysics3DCallback() {
 #ifdef THREADS_ENABLED
 	bool using_threads = GLOBAL_GET("physics/3d/run_on_separate_thread");
@@ -55,6 +59,9 @@ void initialize_godot_physics_3d_module(ModuleInitializationLevel p_level) {
 		return;
 	}
 	PhysicsServer3DManager::get_singleton()->register_server(PhysicsServer3DManager::GODOT_PHYSICS_3D_NAME, callable_mp_static(_createGodotPhysics3DCallback));
+#ifdef REBOT_PHYSX
+	PhysicsServer3DManager::get_singleton()->register_server("PhysX 5 (Experimental)", callable_mp_static(create_rebot_physx));
+#endif
 	PhysicsServer3DManager::get_singleton()->set_default_server(PhysicsServer3DManager::GODOT_PHYSICS_3D_NAME);
 }
 

@@ -1,0 +1,525 @@
+// Rebot experimental CPU solver. The existing 3D server owns RIDs, areas,
+// query acceleration, node callbacks and force integration. PhysX owns the
+// rigid constraint solve and pose integration, never an additional second step.
+#include <PxPhysicsAPI.h>
+#include <extensions/PxDefaultCpuDispatcher.h>
+#include <extensions/PxRigidBodyExt.h>
+#include <extensions/PxSphericalJoint.h>
+#include <cooking/PxCooking.h>
+
+#include "../godot_physics_server_3d.h"
+#include "../joints/godot_pin_joint_3d.h"
+#include "core/config/project_settings.h"
+#include "core/os/os.h"
+#include "servers/physics_3d/physics_server_3d_wrap_mt.h"
+
+namespace {
+using namespace physx;
+static_assert(PX_PHYSICS_VERSION_MAJOR == 5 && PX_PHYSICS_VERSION_MINOR == 7);
+
+PxVec3 px(const Vector3 &v) {
+	return PxVec3(v.x, v.y, v.z);
+}
+Vector3 gd(const PxVec3 &v) {
+	return Vector3(v.x, v.y, v.z);
+}
+PxTransform px(const Transform3D &x) {
+	Quaternion q = x.basis.get_rotation_quaternion();
+	return PxTransform(px(x.origin), PxQuat(q.x, q.y, q.z, q.w));
+}
+Transform3D gd(const PxTransform &x) {
+	return Transform3D(Basis(Quaternion(x.q.x, x.q.y, x.q.z, x.q.w)), gd(x.p));
+}
+
+PxFilterFlags filter(PxFilterObjectAttributes, PxFilterData a, PxFilterObjectAttributes, PxFilterData b,
+		PxPairFlags &flags, const void *, PxU32) {
+	if (!(a.word0 & b.word1) && !(b.word0 & a.word1)) {
+		return PxFilterFlag::eSUPPRESS;
+	}
+	flags = PxPairFlag::eCONTACT_DEFAULT |
+			PxPairFlag::eNOTIFY_TOUCH_FOUND | PxPairFlag::eNOTIFY_TOUCH_PERSISTS |
+			PxPairFlag::eNOTIFY_CONTACT_POINTS;
+	return PxFilterFlag::eDEFAULT;
+}
+
+struct World final : PxSimulationEventCallback {
+	PxScene *scene = nullptr;
+	HashMap<GodotBody3D *, PxRigidActor *> actors;
+	LocalVector<PxJoint *> joints;
+	Array topology;
+	uint64_t contacts = 0;
+	uint64_t steps = 0;
+	uint64_t cooked = 0;
+
+	~World() {
+		for (PxJoint *j : joints) {
+			j->release();
+		}
+		for (const auto &entry : actors) {
+			entry.value->release();
+		}
+		if (scene) {
+			scene->release();
+		}
+	}
+
+	void onContact(const PxContactPairHeader &header, const PxContactPair *pairs, PxU32 count) override {
+		// fetchResults delivers this callback synchronously under the space lock.
+		if (header.flags & (PxContactPairHeaderFlag::eREMOVED_ACTOR_0 | PxContactPairHeaderFlag::eREMOVED_ACTOR_1)) {
+			return;
+		}
+		for (PxU32 i = 0; i < count; ++i) {
+			const PxContactPair &pair = pairs[i];
+			if (pair.flags & (PxContactPairFlag::eREMOVED_SHAPE_0 | PxContactPairFlag::eREMOVED_SHAPE_1)) {
+				continue;
+			}
+			PxContactPairPoint points[32];
+			const PxU32 size = pair.extractContacts(points, 32);
+			contacts += size;
+			for (int side = 0; side < 2; ++side) {
+				auto *a = static_cast<GodotBody3D *>(header.actors[side]->userData);
+				auto *b = static_cast<GodotBody3D *>(header.actors[1 - side]->userData);
+				if (!a->can_report_contacts()) {
+					continue;
+				}
+				for (PxU32 n = 0; n < size; ++n) {
+					if (!points[n].position.isFinite() || !points[n].normal.isFinite() || !points[n].impulse.isFinite()) {
+						continue;
+					}
+					const Vector3 p = gd(points[n].position);
+					const real_t sign = side == 0 ? 1 : -1;
+					a->add_contact(p, gd(points[n].normal) * sign, MAX(0.0f, -points[n].separation),
+							int(uintptr_t(pair.shapes[side]->userData)), a->get_velocity_in_local_point(p - a->get_transform().origin),
+							p, int(uintptr_t(pair.shapes[1 - side]->userData)), b->get_instance_id(), b->get_self(),
+							b->get_velocity_in_local_point(p - b->get_transform().origin), gd(points[n].impulse) * sign);
+				}
+			}
+		}
+	}
+	void onConstraintBreak(PxConstraintInfo *, PxU32) override {}
+	void onWake(PxActor **, PxU32) override {}
+	void onSleep(PxActor **, PxU32) override {}
+	void onTrigger(PxTriggerPair *, PxU32) override {} // Areas are evaluated by the native server.
+	void onAdvance(const PxRigidBody *const *, const PxTransform *, PxU32) override {}
+};
+
+PxShape *create_shape(PxPhysics &sdk, GodotShape3D *shape, PxMaterial &material, PxTransform &local) {
+	switch (shape->get_type()) {
+		case PS3DE::SHAPE_BOX:
+			return sdk.createShape(PxBoxGeometry(px(static_cast<GodotBoxShape3D *>(shape)->get_half_extents())), material, true);
+		case PS3DE::SHAPE_SPHERE:
+			return sdk.createShape(PxSphereGeometry(float(shape->get_data())), material, true);
+		case PS3DE::SHAPE_CAPSULE: {
+			auto *cap = static_cast<GodotCapsuleShape3D *>(shape);
+			local.q = local.q * PxQuat(PxHalfPi, PxVec3(0, 0, 1));
+			const float half = cap->get_height() * 0.5f - cap->get_radius();
+			if (half <= 0) {
+				return sdk.createShape(PxSphereGeometry(cap->get_radius()), material, true);
+			}
+			return sdk.createShape(PxCapsuleGeometry(cap->get_radius(), half), material, true);
+		}
+		case PS3DE::SHAPE_CONVEX_POLYGON:
+		case PS3DE::SHAPE_CONCAVE_POLYGON: {
+			const bool convex = shape->get_type() == PS3DE::SHAPE_CONVEX_POLYGON;
+			PackedVector3Array vertices;
+			if (convex) {
+				vertices = shape->get_data();
+			} else {
+				Dictionary data = shape->get_data();
+				vertices = data["faces"];
+			}
+			LocalVector<PxVec3> points;
+			for (const Vector3 &v : vertices) {
+				points.push_back(px(v));
+			}
+			PxCookingParams params(sdk.getTolerancesScale());
+			PxBoundedData input;
+			input.count = points.size();
+			input.stride = sizeof(PxVec3);
+			input.data = points.ptr();
+			if (convex) {
+				PxConvexMeshDesc desc;
+				desc.points = input;
+				desc.flags = PxConvexFlag::eCOMPUTE_CONVEX;
+				PxConvexMesh *mesh = PxCreateConvexMesh(params, desc, sdk.getPhysicsInsertionCallback());
+				if (!mesh) {
+					return nullptr;
+				}
+				PxShape *result = sdk.createShape(PxConvexMeshGeometry(mesh), material, true);
+				mesh->release();
+				return result;
+			}
+			PxTriangleMeshDesc desc;
+			desc.points = input;
+			desc.flags = PxMeshFlag::eFLIPNORMALS;
+			PxTriangleMesh *mesh = PxCreateTriangleMesh(params, desc, sdk.getPhysicsInsertionCallback());
+			if (!mesh) {
+				return nullptr;
+			}
+			PxShape *result = sdk.createShape(PxTriangleMeshGeometry(mesh), material, true);
+			mesh->release();
+			return result;
+		}
+		default:
+			return nullptr;
+	}
+}
+} // namespace
+
+using namespace physx;
+class RebotPhysXServer final : public GodotPhysicsServer3D {
+	PxDefaultAllocator allocator;
+	PxDefaultErrorCallback errors;
+	PxFoundation *foundation = nullptr;
+	PxPhysics *sdk = nullptr;
+	PxDefaultCpuDispatcher *dispatcher = nullptr;
+	HashMap<GodotSpace3D *, World *> worlds;
+	bool trace = false;
+
+	void retire(GodotSpace3D *space) {
+		World **slot = worlds.getptr(space);
+		if (slot) {
+			World *world = *slot;
+			if (trace) {
+				print_line(vformat("REBOT_PHYSX actors=%d steps=%d contacts=%d joints=%d cooked=%d", world->actors.size(), world->steps, world->contacts, world->joints.size(), world->cooked));
+			}
+			memdelete(world);
+			worlds.erase(space);
+		}
+	}
+
+	bool add_actor(World &world, GodotBody3D *b) {
+		const auto mode = b->get_mode();
+		const bool fixed = mode == PS3DE::BODY_MODE_STATIC;
+		const PxTransform pose = px(b->get_transform());
+		PxRigidDynamic *moving = fixed ? nullptr : sdk->createRigidDynamic(pose);
+		PxRigidActor *actor = fixed ? static_cast<PxRigidActor *>(sdk->createRigidStatic(pose)) : moving;
+		if (!actor) {
+			return false;
+		}
+		world.actors.insert(b, actor);
+		actor->userData = b;
+		const float friction = Math::abs(b->get_friction());
+		PxMaterial *material = sdk->createMaterial(friction, friction, CLAMP(float(b->get_bounce()), 0.f, 1.f));
+		if (!material) {
+			return false;
+		}
+		material->setFrictionCombineMode(PxCombineMode::eMIN);
+		for (int i = 0; i < b->get_shape_count(); ++i) {
+			if (b->is_shape_disabled(i)) {
+				continue;
+			}
+			PxTransform local = px(b->get_shape_transform(i));
+			GodotShape3D *geometry = b->get_shape(i);
+			PxShape *shape = create_shape(*sdk, geometry, *material, local);
+			if (!shape) {
+				material->release();
+				return false;
+			}
+			if (geometry->get_type() == PS3DE::SHAPE_CONVEX_POLYGON || geometry->get_type() == PS3DE::SHAPE_CONCAVE_POLYGON) {
+				world.cooked++;
+			}
+			shape->userData = reinterpret_cast<void *>(uintptr_t(i));
+			shape->setLocalPose(local);
+			shape->setSimulationFilterData(PxFilterData(b->get_collision_layer(), b->get_collision_mask(), 0, 0));
+			const bool attached = actor->attachShape(*shape);
+			shape->release();
+			if (!attached) {
+				material->release();
+				return false;
+			}
+		}
+		material->release();
+		if (moving) {
+			if (mode == PS3DE::BODY_MODE_KINEMATIC) {
+				moving->setRigidBodyFlag(PxRigidBodyFlag::eKINEMATIC, true);
+			} else {
+				if (!PxRigidBodyExt::setMassAndUpdateInertia(*moving, b->mass)) {
+					return false;
+				}
+				moving->setRigidBodyFlag(PxRigidBodyFlag::eENABLE_SPECULATIVE_CCD, b->is_continuous_collision_detection_enabled());
+				moving->setLinearDamping(0);
+				moving->setAngularDamping(0);
+				moving->setSolverIterationCounts(CLAMP(b->get_space()->get_solver_iterations(), 1, 255));
+				for (int i = 0; i < 6; ++i) {
+					const bool lock = (i >= 3 && mode == PS3DE::BODY_MODE_RIGID_LINEAR) || b->is_axis_locked(PS3DE::BodyAxis(1 << i));
+					moving->setRigidDynamicLockFlag(PxRigidDynamicLockFlag::Enum(1 << i), lock);
+				}
+			}
+		}
+		world.scene->addActor(*actor);
+		return true;
+	}
+
+	World *prepare(GodotSpace3D *space) {
+		if (!sdk || !dispatcher) {
+			return nullptr;
+		}
+		Array signature;
+		HashSet<GodotPinJoint3D *> pins;
+		signature.push_back(space->get_solver_iterations());
+		for (GodotCollisionObject3D *obj : space->get_objects()) {
+			if (obj->get_type() == GodotCollisionObject3D::TYPE_AREA) {
+				continue;
+			}
+			if (obj->get_type() != GodotCollisionObject3D::TYPE_BODY || !obj->get_transform().basis.is_rotation()) {
+				return nullptr;
+			}
+			auto *b = static_cast<GodotBody3D *>(obj);
+			signature.push_back(b->get_self());
+			signature.push_back(int(b->get_mode()));
+			signature.push_back(b->mass);
+			signature.push_back(b->get_friction());
+			signature.push_back(b->get_bounce());
+			signature.push_back(b->get_collision_layer());
+			signature.push_back(b->get_collision_mask());
+			signature.push_back(b->is_continuous_collision_detection_enabled());
+			for (int axis = 0; axis < 6; ++axis) {
+				signature.push_back(b->is_axis_locked(PS3DE::BodyAxis(1 << axis)));
+			}
+			for (int i = 0; i < b->get_shape_count(); ++i) {
+				if (b->is_shape_disabled(i)) {
+					continue;
+				}
+				auto *shape = b->get_shape(i);
+				const auto kind = shape->get_type();
+				if (!b->get_shape_transform(i).basis.is_rotation() || (kind != PS3DE::SHAPE_BOX && kind != PS3DE::SHAPE_SPHERE && kind != PS3DE::SHAPE_CAPSULE && kind != PS3DE::SHAPE_CONVEX_POLYGON && !(kind == PS3DE::SHAPE_CONCAVE_POLYGON && b->get_mode() == PS3DE::BODY_MODE_STATIC))) {
+					return nullptr;
+				}
+				signature.push_back(i);
+				signature.push_back(shape->get_self());
+				signature.push_back(b->get_shape_transform(i));
+				signature.push_back(shape->get_data());
+			}
+			for (const auto &entry : b->get_constraint_map()) {
+				GodotJoint3D *joint = joint_owner.get_or_null(entry.key->get_self());
+				if (!joint) {
+					continue;
+				}
+				if (joint->get_type() != PS3DE::JOINT_TYPE_PIN) {
+					return nullptr;
+				}
+				auto *pin = static_cast<GodotPinJoint3D *>(joint);
+				pins.insert(pin);
+			}
+		}
+		for (auto *pin : pins) {
+			signature.push_back(pin->get_self());
+			signature.push_back(pin->get_body_ptr()[0]->get_self());
+			signature.push_back(pin->get_body_ptr()[1]->get_self());
+			signature.push_back(pin->get_position_a());
+			signature.push_back(pin->get_position_b());
+			signature.push_back(pin->is_disabled_collisions_between_bodies());
+		}
+		if (worlds.has(space)) {
+			if (worlds[space]->topology == signature) {
+				return worlds[space];
+			}
+			retire(space);
+		}
+		World *world = memnew(World);
+		worlds.insert(space, world);
+		world->topology = signature;
+		PxSceneDesc desc(sdk->getTolerancesScale());
+		desc.gravity = PxVec3(0); // Rebot integrates forces, area overrides and damping exactly once.
+		desc.cpuDispatcher = dispatcher;
+		desc.filterShader = filter;
+		desc.simulationEventCallback = world;
+		world->scene = sdk->createScene(desc);
+		if (!world->scene) {
+			return nullptr;
+		}
+		for (GodotCollisionObject3D *obj : space->get_objects()) {
+			if (obj->get_type() == GodotCollisionObject3D::TYPE_BODY && !add_actor(*world, static_cast<GodotBody3D *>(obj))) {
+				return nullptr;
+			}
+		}
+		for (auto *pin : pins) {
+			auto **a = world->actors.getptr(pin->get_body_ptr()[0]);
+			auto **b = world->actors.getptr(pin->get_body_ptr()[1]);
+			if (!a || !b) {
+				return nullptr;
+			}
+			auto *j = PxSphericalJointCreate(*sdk, *a, PxTransform(px(pin->get_position_a())), *b, PxTransform(px(pin->get_position_b())));
+			if (!j) {
+				return nullptr;
+			}
+			j->setConstraintFlag(PxConstraintFlag::eCOLLISION_ENABLED, !pin->is_disabled_collisions_between_bodies());
+			world->joints.push_back(j);
+		}
+		return world;
+	}
+
+	void advance(World &world, GodotSpace3D *space, real_t delta) {
+		space->lock();
+		space->setup();
+		space->set_last_step(delta);
+		int moving = 0;
+		for (const auto &entry : world.actors) {
+			GodotBody3D *body = entry.key;
+			PxRigidActor *actor = entry.value;
+			if (body->is_active()) {
+				body->integrate_forces(delta);
+				moving++;
+			}
+			const PxTransform pose = px(body->get_transform());
+			if (!gd(actor->getGlobalPose()).is_equal_approx(body->get_transform())) {
+				actor->setGlobalPose(pose, false);
+			}
+			if (body->get_mode() == PS3DE::BODY_MODE_STATIC) {
+				continue;
+			}
+			PxRigidDynamic *dynamic = static_cast<PxRigidDynamic *>(actor);
+			if (body->get_mode() == PS3DE::BODY_MODE_KINEMATIC) {
+				if (body->is_active()) {
+					dynamic->setKinematicTarget(px(body->new_transform));
+				}
+			} else if (body->is_active()) {
+				dynamic->setLinearVelocity(px(body->get_linear_velocity()));
+				dynamic->setAngularVelocity(px(body->get_angular_velocity()));
+			} else if (!dynamic->isSleeping()) {
+				dynamic->putToSleep();
+			}
+		}
+		space->update();
+		// Retain Rebot's area overlap/override pipeline. Body-body constraints
+		// must not be solved again by GodotStep3D in a PhysX space.
+		const auto &areas = space->get_moved_area_list();
+		while (areas.first()) {
+			space->area_remove_from_moved_list(const_cast<SelfList<GodotArea3D> *>(areas.first()));
+		}
+		HashSet<GodotConstraint3D *> processed;
+		for (GodotCollisionObject3D *obj : space->get_objects()) {
+			if (obj->get_type() != GodotCollisionObject3D::TYPE_AREA) {
+				continue;
+			}
+			for (auto *constraint : static_cast<GodotArea3D *>(obj)->get_constraints()) {
+				if (processed.has(constraint)) {
+					continue;
+				}
+				processed.insert(constraint);
+				if (constraint->setup(delta) && constraint->pre_solve(delta)) {
+					constraint->solve(delta);
+				}
+			}
+		}
+		world.scene->simulate(delta);
+		PxU32 error = 0;
+		if (!world.scene->fetchResults(true, &error) || error) {
+			space->unlock();
+			ERR_FAIL_MSG("PhysX fetchResults failed.");
+		}
+		// A failed step must never publish NaNs to the scene or broadphase.
+		for (const auto &entry : world.actors) {
+			if (entry.key->get_mode() > PS3DE::BODY_MODE_KINEMATIC) {
+				auto *actor = static_cast<PxRigidDynamic *>(entry.value);
+				if (!actor->getGlobalPose().isValid() || !actor->getLinearVelocity().isFinite() || !actor->getAngularVelocity().isFinite()) {
+					space->unlock();
+					retire(space);
+					ERR_FAIL_MSG("Rejected invalid PhysX state; scene will be rebuilt.");
+				}
+			}
+		}
+		world.steps++;
+		for (const auto &entry : world.actors) {
+			GodotBody3D *body = entry.key;
+			if (body->get_mode() == PS3DE::BODY_MODE_STATIC) {
+				continue;
+			}
+			if (body->get_mode() == PS3DE::BODY_MODE_KINEMATIC) {
+				if (body->is_active()) {
+					body->integrate_velocities(delta);
+				}
+				continue;
+			}
+			auto *actor = static_cast<PxRigidDynamic *>(entry.value);
+			if (!body->is_active() && actor->isSleeping()) {
+				continue;
+			}
+			body->set_active(true);
+			body->set_linear_velocity(gd(actor->getLinearVelocity()));
+			body->set_angular_velocity(gd(actor->getAngularVelocity()));
+			const Transform3D transform = gd(actor->getGlobalPose());
+			body->_set_transform(transform);
+			body->_set_inv_transform(transform.inverse());
+			body->_update_transform_dependent();
+			if (body->fi_callback_data || body->body_state_callback.is_valid()) {
+				space->body_add_to_state_query_list(&body->direct_state_query_list);
+			}
+			if (body->sleep_test(delta)) {
+				body->set_linear_velocity(Vector3());
+				body->set_angular_velocity(Vector3());
+				body->set_active(false);
+				actor->putToSleep();
+			}
+		}
+		space->set_active_objects(moving);
+		space->unlock();
+	}
+
+public:
+	RebotPhysXServer() : GodotPhysicsServer3D(false) {}
+
+	void init() override {
+		GodotPhysicsServer3D::init();
+		trace = OS::get_singleton()->get_environment("REBOT_PHYSX_TRACE") == "1";
+		foundation = PxCreateFoundation(PX_PHYSICS_VERSION, allocator, errors);
+		if (foundation) {
+			sdk = PxCreatePhysics(PX_PHYSICS_VERSION, *foundation, PxTolerancesScale());
+		}
+		if (sdk) {
+			dispatcher = PxDefaultCpuDispatcherCreate(1);
+		}
+	}
+
+	void step(real_t delta) override {
+		if (!active || delta <= 0) {
+			return;
+		}
+		_update_shapes();
+		active_objects = island_count = collision_pairs = 0;
+		for (auto *space : active_spaces) {
+			World *world = prepare(space);
+			if (!world) {
+				retire(space);
+				WARN_PRINT_ONCE("PhysX unsupported space or SDK unavailable; using GodotPhysics3D for this space.");
+				stepper->step(space, delta);
+			} else {
+				advance(*world, space, delta);
+			}
+			active_objects += space->get_active_objects();
+			collision_pairs += space->get_collision_pairs();
+		}
+	}
+
+	void free_rid(RID rid) override {
+		if (space_owner.owns(rid)) {
+			retire(space_owner.get_or_null(rid));
+		} else if (body_owner.owns(rid)) {
+			retire(body_owner.get_or_null(rid)->get_space());
+		}
+		GodotPhysicsServer3D::free_rid(rid);
+	}
+
+	void finish() override {
+		while (!worlds.is_empty()) {
+			retire(worlds.begin()->key);
+		}
+		if (dispatcher) {
+			dispatcher->release();
+		}
+		if (sdk) {
+			sdk->release();
+		}
+		if (foundation) {
+			foundation->release();
+		}
+		GodotPhysicsServer3D::finish();
+	}
+};
+
+PhysicsServer3D *create_rebot_physx() {
+	// Scene data stays serialized on the server thread; PhysX dispatches
+	// its own worker jobs and fetchResults joins them before writeback.
+	return memnew(PhysicsServer3DWrapMT(memnew(RebotPhysXServer), false));
+}

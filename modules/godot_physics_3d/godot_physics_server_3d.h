@@ -41,6 +41,7 @@
 class GodotPhysicsServer3D : public PhysicsServer3D {
 	GDCLASS(GodotPhysicsServer3D, PhysicsServer3D);
 
+	friend class RebotPhysXServer;
 	friend class GodotPhysicsDirectSpaceState3D;
 	bool active = true;
 

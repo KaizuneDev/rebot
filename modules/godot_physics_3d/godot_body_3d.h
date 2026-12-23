@@ -148,6 +148,7 @@ class GodotBody3D : public GodotCollisionObject3D {
 
 	void _update_transform_dependent();
 
+	friend class RebotPhysXServer;
 	friend class GodotPhysicsDirectBodyState3D; // i give up, too many functions to expose
 
 public:

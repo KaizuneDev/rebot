@@ -3,6 +3,25 @@ from misc.utility.scons_hints import *
 
 Import("env")
 
-env.add_source_files(env.modules_sources, "*.cpp")
+import os
+from pathlib import Path
+
+# Opt in explicitly. Never download or link dependencies on a normal build.
+module_env = env.Clone()
+if os.environ.get("REBOT_PHYSX") == "1":
+    if env["platform"] != "windows" or env["arch"] != "x86_64" or not env["use_static_cpp"] or env["use_mingw"]:
+        raise RuntimeError("The experimental PhysX build requires Windows x64 MSVC /MT")
+    base = Path(env.Dir("#").abspath) / "bin"
+    libs = base / "px57out/bin/win.x86_64.vc143.mt/release"
+    names = ["PhysX", "PhysXCommon", "PhysXFoundation", "PhysXExtensions", "PhysXPvdSDK", "PhysXCooking"]
+    files = [libs / (name + "_static.lib") for name in names]
+    if not all(p.is_file() for p in files):
+        raise RuntimeError("Build the pinned static CPU libraries first: misc/scripts/build_physx.ps1")
+    env.Append(LIBS=[env.File(str(p)) for p in files])
+    module_env.Append(CPPDEFINES=["REBOT_PHYSX"])
+    px = module_env.Clone()
+    px.Append(CPPPATH=[str(base / "px57/physx/include")], CPPDEFINES=["PX_PHYSX_STATIC_LIB", "PX_SUPPORT_PVD=0", "PX_SUPPORT_OMNI_PVD=0"])
+    px.add_source_files(env.modules_sources, "physx/rebot_physx.cpp")
+module_env.add_source_files(env.modules_sources, "*.cpp")
 
 SConscript("joints/SCsub")
