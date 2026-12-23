@@ -1,0 +1,7 @@
+# Windows private validation only
+
+Use a disposable folder, not an existing project or installation. Verify the complete QA archive set against a trusted copy of SHA256SUMS.txt. No public trust chain exists. Extract the editor archive intact. Its bin directory contains the editor, export template and managed feed. The separate runtime archive is the Windows export template, **not a player with content**. The SDK archive contains the four local packages and notices. Keep each archive in a separate directory. Do not replace existing settings or project folders.
+
+The build host used Windows x64, .NET SDK 11.0.101 with .NET 10 runtime, NVIDIA driver 610.78 and RTX 4060 Laptop GPU. The graphics regression needs a working Vulkan Forward+ driver; CPU physics requires neither CUDA nor a GPU DLL. No minimum-hardware or clean-machine support claim.
+
+Run `bin\godot.windows.editor.x86_64.mono.exe` from the extracted editor tree. Build `examples\relay\Relay.csproj` with the local feed before opening the project. In a disposable test project choose **Project Settings / Physics / 3D / Physics Engine / PhysX 5 (Experimental)** and restart. Ordinary projects retain their normal solver. The extracted Relay archive is a separate self-contained example; keep its PCK and data directory together. Run `Relay.console.exe --headless --quit-after 480 -- --verify-runtime` with `REBOT_PHYSX_TRACE=1`. Expect both REBOT_BODY_OK and a nonzero native contact count. No updater or automatic migration is included.

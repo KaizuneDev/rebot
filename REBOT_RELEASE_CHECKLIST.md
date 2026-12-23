@@ -30,3 +30,7 @@ All mandatory gates must be green before a stable tag or upload. A local preview
 - [ ] Rebuild from clean source twice, check reproducibility and installation without build machine caches. Review the full [dependency ledger](REBOT_THIRD_PARTY_LICENSES.md), notices, signing, rollback and package publication rights.
 - [ ] Revalidate Hub create/import/settings, accessible editor layouts, failing drivers, real audio/video output, networking outside loopback, X-platform startup and soak tests. Do not promote experimental features by default.
 - [ ] PhysX server is not implemented. Select, license, implement and run parity matrix before switching. No public release or RC tag authorized by these partial results.
+
+## Final QA update — not a release
+
+The older statement that there is no PhysX server is superseded by the experimental CPU provider. Native and exported scene checks now pass for the tested subset. Keep distribution closed. See REBOT_ENGINE_1_0_FINAL_REPORT.md for authoritative gates.

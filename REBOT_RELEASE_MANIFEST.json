@@ -1,0 +1,91 @@
+{
+  "target": "1.0.0",
+  "status": "BLOCKED - unsigned internal QA only",
+  "engine": "4.9.dev.mono",
+  "sdk": "1.0.0-dev.8",
+  "branch": "feature/production-tools",
+  "git_commit": "769b6587c74d9513ce6f021421707817f2027b52",
+  "source_note": "Relay and tracked native changes at packaging. Not a single revision clean build. Archived editor documentation predates final audit.",
+  "packaging_script_revision": "93255030406e3dd31d78bdb5d355a27f0805f574",
+  "editor_build_id": "e23107b55 + local solver changes",
+  "editor_build_timestamp": "2026-12-23T22:14:04Z",
+  "runtime_build_id": "c2cc35eef",
+  "runtime_build_timestamp": "2026-12-23T22:25:13Z",
+  "packaged_at": "2026-12-23T22:31:23.586818+00:00",
+  "toolchain": {
+    "msvc": "19.52.37032",
+    "windows_sdk": "10.0.28000.0",
+    "cmake": "4.5.1",
+    "dotnet_sdk": "11.0.101",
+    "scons": "4.11.1"
+  },
+  "os": "windows",
+  "arch": "x86_64",
+  "flags": [
+    "platform=windows",
+    "arch=x86_64",
+    "target=editor",
+    "module_mono_enabled=yes",
+    "optimize=none",
+    "debug_symbols=no",
+    "d3d12=no",
+    "angle=no",
+    "accesskit=no",
+    "scu_build=yes",
+    "scu_limit=8",
+    "-j7"
+  ],
+  "targets": [
+    "editor",
+    "template_release"
+  ],
+  "REBOT_PHYSX": "1",
+  "rendering": [
+    "Vulkan Forward+ RTX 4060 Laptop GPU compute and indirect verification",
+    "Compatibility path included"
+  ],
+  "physics": [
+    "GodotPhysics2D",
+    "GodotPhysics3D",
+    "Jolt Physics",
+    "PhysX 5 (Experimental) - optional static CPU"
+  ],
+  "physx_commit": "176bc52d9605cedf79a5631ca42a42716f5f6d9d",
+  "physics_test_config": "PhysX 5 (Experimental)",
+  "bill_of_materials": "REBOT_SBOM.cdx.json",
+  "sbom_sha256": "2c15f0b93aa45654fb9ba357d758cd5257513344d17a748e95c52e0f97b7e298",
+  "managed_and_physics_inventory": [
+    "GodotTools.BuildLogger/1.0.0",
+    "GodotTools.Core/1.0.0",
+    "GodotTools.IdeMessaging/1.1.2",
+    "GodotTools.OpenVisualStudio/1.0.0",
+    "GodotTools.ProjectEditor/1.0.0",
+    "GodotTools.Shared/1.0.0",
+    "GodotTools/1.0.0",
+    "JetBrains.Lifetimes/2024.3.0",
+    "JetBrains.RdFramework/2024.3.0",
+    "JetBrains.Rider.PathLocator/1.0.12",
+    "Microsoft.Build.Locator/1.6.10",
+    "Microsoft.CodeAnalysis.CSharp/4.11.0",
+    "Microsoft.CodeAnalysis.Common/4.11.0",
+    "Microsoft.VisualStudio.Interop/17.8.37221",
+    "Microsoft.VisualStudio.SolutionPersistence/1.0.52",
+    "Newtonsoft.Json/13.0.1",
+    "NuGet.Frameworks/6.12.1",
+    "Rebot.Engine/1.0.0-dev.8",
+    "Relay/1.0.0",
+    "envdte/17.8.37221",
+    "runtimepack.Microsoft.NETCore.App.Runtime.win-x64/10.0.16",
+    "PhysX CPU/5.7.0"
+  ],
+  "sha256": {
+    "Rebot-Editor-win64-1.0.0-dev.8.zip": "8e3dae2fd00d06b143f2d5c7913a58177a5b3eb431746b56d5e0cb21ea48e8eb",
+    "Rebot-Relay-win64-1.0.0-dev.8.zip": "a0594970494d4a8c1c892ba74bdca46ddfc539a521fcdacf9bc2f8ce56ab4fd5",
+    "Rebot-Runtime-win64-1.0.0-dev.8.zip": "0d559375e7d2a42be4bd29b286779165cfcc3bf79f968b1b73182d2612cb7244",
+    "Rebot-SDK-1.0.0-dev.8.zip": "9b7f15e120cbf91134326ee0bc5e462e0e84b5ee90110464178f7808e3c19c31"
+  },
+  "signed": false,
+  "attested": false,
+  "tag": null,
+  "release_url": null
+}

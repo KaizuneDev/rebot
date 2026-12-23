@@ -108,3 +108,23 @@ dotnet build examples/relay/Relay.csproj
 & $editor --headless --path examples/relay --import
 & $editor --path examples/relay --rendering-method forward_plus --rendering-driver vulkan --audio-driver Dummy --quit-after 120 --script $test
 ```
+
+## Windows PhysX private QA build (opt-in)
+
+Use the flags and managed build steps above with the following changes. From a fresh checkout, before invoking SCons, run `powershell -NoProfile -File misc/scripts/build_physx.ps1` with CMake 4.5.1 and VS 18 2026 x64. The helper checks out a pinned revision under bin, disables the sample FreeGLUT copy and builds static CPU libraries. It refuses an existing checkout. Set `$env:REBOT_PHYSX='1'` for **both** SCons commands. For normal builds omit this variable. Do not distribute these experimental results.
+
+```powershell
+$editor = (Resolve-Path bin/godot.windows.editor.x86_64.mono.console.exe).Path
+$py = '.\.venv\Scripts\python.exe'
+& $py tests/physics/physx/verify.py $editor
+if ($LASTEXITCODE) { throw 'Physics checks failed' }
+& $py modules/mono/tests/rebot/verify_relay.py $editor --physx --vulkan --export-to bin/NewCpuPlayer
+if ($LASTEXITCODE) { throw 'Export validation failed' }
+& $py misc/scripts/package_rebot_preview.py bin/NewCpuPlayer bin/m8-relay-cache/microsoft.netcore.app.runtime.win-x64/10.0.16 bin/NewPrivateQA
+if ($LASTEXITCODE) { throw 'Packaging failed' }
+& $py misc/scripts/rebot_release_check.py --archives bin/NewPrivateQA --write-sbom bin/NewPrivateQA.cdx.json
+if ($LASTEXITCODE) { throw 'Inventory failed' }
+& $py misc/scripts/rebot_release_check.py --archives bin/NewPrivateQA --release
+```
+
+The last gate is expected to **fail** until review. Supply the matching runtime pack, not an arbitrary version. The Relay preview lock snapshot in misc/scripts is tied to these package bytes. Verify an extracted project with `dotnet restore --locked-mode --lock-file-path <absolute-lock-path>` and a fresh local package cache. Rebuilding packages can change hashes. Do not refresh locks automatically.

@@ -1,0 +1,4 @@
+8e3dae2fd00d06b143f2d5c7913a58177a5b3eb431746b56d5e0cb21ea48e8eb  Rebot-Editor-win64-1.0.0-dev.8.zip
+a0594970494d4a8c1c892ba74bdca46ddfc539a521fcdacf9bc2f8ce56ab4fd5  Rebot-Relay-win64-1.0.0-dev.8.zip
+0d559375e7d2a42be4bd29b286779165cfcc3bf79f968b1b73182d2612cb7244  Rebot-Runtime-win64-1.0.0-dev.8.zip
+9b7f15e120cbf91134326ee0bc5e462e0e84b5ee90110464178f7808e3c19c31  Rebot-SDK-1.0.0-dev.8.zip
