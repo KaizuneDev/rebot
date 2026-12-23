@@ -23022,3 +23022,274 @@ msgstr ""
 "cambiata nella versione 4.3, quindi se questo codice è stato scritto prima di "
 "4.3, non continuerà a funzionare. Considera di specificare il componente z "
 "dello spazio clip direttamente. Ovvero, utilizza`vec4 (VERTEX.xy, 1.0, 1.0)`."
+
+# Rebot Project Hub
+msgid "Project Hub"
+msgstr "Centro progetti"
+
+msgid "Welcome to Rebot"
+msgstr "Benvenuti in Rebot"
+
+msgid "Start a new scene or bring an existing project into your workspace."
+msgstr "Crea una scena o importa un progetto esistente nel tuo spazio di lavoro."
+
+msgid "New project"
+msgstr "Nuovo progetto"
+
+msgid "Open existing"
+msgstr "Apri esistente"
+
+msgid "Quick start"
+msgstr "Avvio rapido"
+
+msgid "Browse templates"
+msgstr "Sfoglia modelli"
+
+msgid "Project templates"
+msgstr "Modelli di progetto"
+
+msgid "Included with Rebot. Choose a starting scene, then set its location, language and renderer."
+msgstr "Scegli una scena iniziale tra quelle incluse in Rebot, poi imposta posizione, linguaggio e renderer."
+
+msgid "Use template"
+msgstr "Usa modello"
+
+msgid "Recently edited"
+msgstr "Modificati di recente"
+
+msgid "All projects"
+msgstr "Tutti i progetti"
+
+msgid "Rebot documentation and examples"
+msgstr "Documentazione ed esempi di Rebot"
+
+msgid "Local packages"
+msgstr "Pacchetti locali"
+
+msgid "Install a downloaded project ZIP or register an unpacked project. No connection required."
+msgstr "Installa un progetto ZIP scaricato o registra un progetto già estratto. Non serve una connessione."
+
+msgid "Import project or ZIP"
+msgstr "Importa progetto o ZIP"
+
+msgid "Community catalog"
+msgstr "Catalogo della comunità"
+
+msgid "Opening the Godot catalog enables online access and sends requests to the asset service. Check each asset's license before use."
+msgstr "Il catalogo Godot attiva la connessione e invia richieste al servizio online. Controlla le licenze prima dell’uso."
+
+msgid "Go online and browse"
+msgstr "Connettiti e sfoglia"
+
+msgid "Hub theme"
+msgstr "Tema dell’Hub"
+
+msgid "Follow System"
+msgstr "Segui il sistema"
+
+msgid "Start page"
+msgstr "Pagina iniziale"
+
+msgid "Language, interface scale and network access"
+msgstr "Lingua, scala dell’interfaccia e accesso alla rete"
+
+msgid "Default template"
+msgstr "Modello predefinito"
+
+msgid "Default project location. Existing projects will not be moved."
+msgstr "Cartella predefinita. I progetti esistenti non verranno spostati."
+
+msgid "Default project location"
+msgstr "Cartella predefinita dei progetti"
+
+msgid "Scan a folder for projects"
+msgstr "Cerca progetti in una cartella"
+
+msgid "Configuration: "
+msgstr "Configurazione: "
+
+msgid "Cache: "
+msgstr "Cache: "
+
+msgid "Your first project starts here"
+msgstr "Inizia il tuo primo progetto"
+
+msgid "Choose a starter above or scan a folder to find existing projects on this device."
+msgstr "Scegli un modello qui sopra oppure cerca i progetti esistenti in una cartella."
+
+msgid "Scan folder"
+msgstr "Scansiona cartella"
+
+msgid "Choose a writable absolute folder. Your previous location has not changed."
+msgstr "Scegli un percorso assoluto scrivibile. La cartella precedente non è stata modificata."
+
+msgid "Location saved for new projects."
+msgstr "Cartella salvata per i nuovi progetti."
+
+msgid "Project or confirmation did not match. Nothing was deleted."
+msgstr "Progetto o conferma non corrispondenti. Nessun file eliminato."
+
+msgid "Could not move the folder to the trash. The project remains registered."
+msgstr "Impossibile spostare la cartella nel cestino. Il progetto rimane registrato."
+
+msgid "Downloads and updates"
+msgstr "Download e aggiornamenti"
+
+msgid "Downloads"
+msgstr "Download"
+
+msgid "Queue a direct ZIP link (up to 1 GiB, no redirects). Pausing the queue lets the active transfer finish. Closing the Hub cancels pending work."
+msgstr "Inserisci un link ZIP diretto (fino a 1 GiB, senza reindirizzamenti). Se metti in pausa la coda, il trasferimento attivo prosegue. La chiusura annulla le attività in sospeso."
+
+msgid "Browse official Rebot releases"
+msgstr "Sfoglia le versioni ufficiali di Rebot"
+
+msgid "Resume queue"
+msgstr "Riprendi coda"
+
+msgid "Pause queue"
+msgstr "Pausa coda"
+
+msgid "Transfer failed (HTTP %d, result %d). Retry or cancel."
+msgstr "Trasferimento non riuscito (HTTP %d, risultato %d). Riprova o annulla."
+
+msgid "Checking SHA-256..."
+msgstr "Verifica SHA-256..."
+
+msgid "Offline. Enable network access in Preferences, then retry."
+msgstr "Offline. Attiva l’accesso alla rete nelle preferenze e riprova."
+
+msgid "Cannot create download directory."
+msgstr "Impossibile creare la cartella di download."
+
+msgid "Destination already exists. Nothing overwritten."
+msgstr "Destinazione già esistente. Nessun file sovrascritto."
+
+msgid "Cannot start HTTPS transfer."
+msgstr "Impossibile avviare il trasferimento HTTPS."
+
+msgid "Enter a direct HTTPS URL and a 64-digit SHA-256 digest."
+msgstr "Inserisci un URL HTTPS diretto e un hash SHA-256 di 64 cifre."
+
+msgid "Checksum mismatch. Partial file discarded."
+msgstr "Hash non corrispondente. File parziale eliminato."
+
+msgid "Cannot save verified package."
+msgstr "Impossibile salvare il pacchetto verificato."
+
+msgid "Verified and saved. No files installed."
+msgstr "Verificato e salvato. Nessun file installato."
+
+msgid "Direct HTTPS package URL"
+msgstr "URL HTTPS diretto del pacchetto"
+
+msgid "SHA-256 from a trusted source"
+msgstr "SHA-256 da una fonte attendibile"
+
+msgid "Queue"
+msgstr "Accoda"
+
+msgid "Canceled"
+msgstr "Annullato"
+
+msgid "Preferences"
+msgstr "Preferenze"
+
+msgid "Templates"
+msgstr "Modelli"
+
+msgid "Favorites only"
+msgstr "Solo preferiti"
+
+msgid "Toggle cards / compact list"
+msgstr "Alterna schede ed elenco compatto"
+
+msgid "About Rebot Engine"
+msgstr "Informazioni su Rebot Engine"
+
+msgid "Delete from disk..."
+msgstr "Elimina dal disco..."
+
+msgid "Delete project from disk?"
+msgstr "Eliminare il progetto dal disco?"
+
+msgid "Delete entire folder"
+msgstr "Elimina tutta la cartella"
+
+msgid "Files on disk will not be deleted."
+msgstr "I file sul disco non verranno eliminati."
+
+msgid "Create a project from a local template, import one or scan a folder."
+msgstr "Crea un progetto da un modello locale, importane uno o scansiona una cartella."
+
+msgid "No writable project directory was found. Choose a different folder in Settings or when creating a project. Your existing projects are unchanged."
+msgstr "Nessuna cartella scrivibile trovata. Scegline un’altra nelle impostazioni o quando crei un progetto. I progetti esistenti rimangono invariati."
+
+msgid "Prefer C# for new scripts"
+msgstr "Preferisci C# per i nuovi script"
+
+msgid "Use a valid project name without path separators or reserved characters."
+msgstr "Usa un nome di progetto valido senza separatori di percorso o caratteri riservati."
+
+msgid "Could not write the starter project. Check permissions and choose an empty folder."
+msgstr "Impossibile creare il progetto iniziale. Controlla i permessi e scegli una cartella vuota."
+
+msgid "The archive could not be installed. Check its contents and the destination folder."
+msgstr "Impossibile installare l’archivio. Controlla il contenuto e la cartella di destinazione."
+
+msgid "Cannot read a versioned project configuration in this folder."
+msgstr "Impossibile leggere la versione del progetto in questa cartella."
+
+msgid "Unsupported project format. Open it with its original engine first."
+msgstr "Formato non supportato. Apri prima il progetto nel motore originale."
+
+msgid "%s - Project format %d"
+msgstr "%s - Formato progetto %d"
+
+msgid " - Older format. Back up before converting."
+msgstr " - Formato precedente. Esegui un backup prima della conversione."
+
+msgid "Empty 2D"
+msgstr "2D vuoto"
+
+msgid "Empty 3D"
+msgstr "3D vuoto"
+
+msgid "2D Platformer"
+msgstr "Piattaforme 2D"
+
+msgid "3D First Person"
+msgstr "3D in prima persona"
+
+msgid "3D Third Person"
+msgstr "3D in terza persona"
+
+msgid "Animation Studio"
+msgstr "Studio di animazione"
+
+msgid "Cinematic Production"
+msgstr "Cinema"
+
+msgid "A blank Node2D scene for canvas artwork, sprites or a game."
+msgstr "Una scena Node2D vuota per disegni, sprite o giochi."
+
+msgid "An empty Node3D root for building your own world."
+msgstr "Una radice Node3D vuota per costruire il tuo mondo."
+
+msgid "Move with the arrow keys and jump with Space. Includes a GDScript controller, floor and physics shapes."
+msgstr "Muoviti con le frecce e salta con Spazio. Include un controller GDScript, pavimento e forme fisiche."
+
+msgid "Explore a lit stage. Arrow keys move and turn the first-person GDScript controller."
+msgstr "Esplora una scena illuminata. Usa le frecce per muoverti e ruotare in prima persona con GDScript."
+
+msgid "Follow a character with a chase camera. Arrow keys move and turn the GDScript controller."
+msgstr "Segui un personaggio con la telecamera. Usa le frecce per muoverti e ruotare con GDScript."
+
+msgid "An editable 2D motion loop with a polygon and an AnimationPlayer position track."
+msgstr "Animazione ciclica 2D modificabile con poligono e traccia di posizione AnimationPlayer."
+
+msgid "A lit 3D set with a looping camera dolly. Edit the camera keys in AnimationPlayer."
+msgstr "Set 3D illuminato con carrellata ciclica. Modifica i fotogrammi chiave in AnimationPlayer."
+
+msgid "This deletes the entire folder and all files inside it, including unrelated files.\nRecovery is not guaranteed.\n\n%s\n\nType the exact folder name to confirm: %s"
+msgstr "L’intera cartella verrà eliminata con tutti i file, anche quelli non pertinenti.\nIl recupero non è garantito.\n\n%s\n\nScrivi il nome esatto per confermare: %s"

@@ -268,7 +268,8 @@ void ProjectManager::_update_theme(bool p_skip_creation) {
 
 		_set_main_view_icon(MAIN_VIEW_HOME, get_editor_theme_icon("GridLayout"));
 		_set_main_view_icon(MAIN_VIEW_TEMPLATES, get_editor_theme_icon("ContainerLayout"));
-		_set_main_view_icon(MAIN_VIEW_LIBRARY, get_editor_theme_icon("AssetStore"));
+		_set_main_view_icon(MAIN_VIEW_LIBRARY, get_editor_theme_icon("Folder"));
+		_set_main_view_icon(MAIN_VIEW_DOWNLOADS, get_editor_theme_icon("AssetStore"));
 		_set_main_view_icon(MAIN_VIEW_SETTINGS, get_editor_theme_icon("Tools"));
 		hub_art->set_texture(get_editor_theme_icon("RebotOrbit"));
 		hub_create->set_button_icon(get_editor_theme_icon("Add"));

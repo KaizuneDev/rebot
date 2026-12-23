@@ -6,10 +6,10 @@
 #include "core/math/color.h"
 
 // Shared by the native widget generator and the Hub's semantic theme variations.
-struct HubPalette {
+struct RebotPalette {
 	Color canvas, rail, panel, raised, stroke, text, muted, accent, action, selected, highlight, success, warning, error;
 
-	static HubPalette get(bool p_dark) {
+	static RebotPalette get(bool p_dark) {
 		if (p_dark) {
 			return { Color::hex(0x181c23ff), Color::hex(0x12161dff), Color::hex(0x212731ff), Color::hex(0x2d3644ff),
 				Color::hex(0x354050ff), Color::hex(0xf2f5fbff), Color::hex(0xabb9caff), Color::hex(0x82b6ffff),

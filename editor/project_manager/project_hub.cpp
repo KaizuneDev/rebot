@@ -3,7 +3,9 @@
 
 #include "project_manager.h"
 
-#include "hub_palette.h"
+#include "hub_downloads.h"
+
+#include "editor/themes/rebot_palette.h"
 #include "project_list.h"
 #include "project_operations.h"
 #include "core/io/dir_access.h"
@@ -69,7 +71,7 @@ VBoxContainer *hub_block(Control *p_parent) {
 } // namespace
 
 void ProjectManager::_apply_hub_theme() {
-	const HubPalette c = HubPalette::get(EditorThemeManager::is_dark_theme());
+	const RebotPalette c = RebotPalette::get(EditorThemeManager::is_dark_theme());
 	background_panel->add_theme_style_override("panel", hub_surface(c.rail, 0, 0));
 	hub_rail->add_theme_style_override("panel", hub_surface(c.rail, 12, 0));
 	main_view_container->add_theme_style_override("panel", hub_surface(c.canvas, 22));
@@ -77,7 +79,7 @@ void ProjectManager::_apply_hub_theme() {
 	theme->set_color("font_disabled_color", "Button", c.muted);
 	// The original wordmark has white lettering in both modes.
 	if (!EditorThemeManager::is_dark_theme()) {
-		title_bar_logo->add_theme_style_override("normal", hub_surface(HubPalette::get(true).rail, 3, 6));
+		title_bar_logo->add_theme_style_override("normal", hub_surface(RebotPalette::get(true).rail, 3, 6));
 		title_bar_logo->set_flat(false);
 	} else {
 		title_bar_logo->remove_theme_style_override("normal");
@@ -137,6 +139,15 @@ void ProjectManager::_build_hub() {
 	VBoxContainer *home = page(MAIN_VIEW_HOME, TTRC("Home"));
 	VBoxContainer *templates = page(MAIN_VIEW_TEMPLATES, TTRC("Templates"));
 	VBoxContainer *library = page(MAIN_VIEW_LIBRARY, TTRC("Asset Library"));
+	VBoxContainer *downloads = page(MAIN_VIEW_DOWNLOADS, TTRC("Downloads"));
+	hub_label(downloads, TTRC("Downloads and updates"), "HubHeading");
+	hub_label(downloads, TTRC("Queue a direct ZIP link (up to 1 GiB, no redirects). Pausing the queue lets the active transfer finish. Closing the Hub cancels pending work."));
+	hub_block(downloads)->add_child(memnew(HubDownloads));
+	LinkButton *releases = memnew(LinkButton);
+	releases->set_text(TTRC("Browse official Rebot releases"));
+	releases->set_uri("https://github.com/KaizuneDev/rebot/releases");
+	releases->set_h_size_flags(SIZE_SHRINK_BEGIN);
+	downloads->add_child(releases);
 	VBoxContainer *settings = page(MAIN_VIEW_SETTINGS, TTRC("Settings"));
 	main_view_toggles->move_child(main_view_toggle_map[MAIN_VIEW_HOME], 0);
 	main_view_toggle_map[MAIN_VIEW_ASSETLIB]->hide(); // Optional catalog opened from the library.

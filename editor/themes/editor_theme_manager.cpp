@@ -31,7 +31,7 @@
 #include "editor_theme_manager.h"
 
 #include "core/config/engine.h"
-#include "editor/project_manager/hub_palette.h"
+#include "editor/themes/rebot_palette.h"
 
 #include "core/error/error_macros.h"
 #include "core/io/resource_loader.h"
@@ -300,8 +300,8 @@ EditorThemeManager::ThemeConfiguration EditorThemeManager::_create_theme_config(
 		Color system_accent_color = display_server->get_accent_color();
 
 		if (follow_system_theme) {
-			String dark_theme = "Default";
-			String light_theme = "Light";
+			String dark_theme = "Rebot Dark";
+			String light_theme = "Rebot Light";
 
 			config.preset = light_theme; // Assume light theme if we can't detect system theme attributes.
 
@@ -352,6 +352,12 @@ EditorThemeManager::ThemeConfiguration EditorThemeManager::_create_theme_config(
 				preset_base_color = Color(0.9, 0.9, 0.9);
 				preset_contrast = light_contrast;
 				preset_icon_saturation = 1;
+			} else if (config.preset == "Rebot Dark" || config.preset == "Rebot Light") {
+				const bool dark = config.preset == "Rebot Dark";
+				const RebotPalette colors = RebotPalette::get(dark);
+				preset_accent_color = colors.accent;
+				preset_base_color = colors.panel;
+				preset_contrast = dark ? 0.19 : -0.07;
 			} else if (config.preset == "Rebot Night") {
 				preset_accent_color = Color(0.357, 0.941, 0.757);
 				preset_base_color = Color(0.116, 0.144, 0.210);
@@ -437,7 +443,8 @@ EditorThemeManager::ThemeConfiguration EditorThemeManager::_create_theme_config(
 	config.dark_icon_and_font = is_dark_icon_and_font();
 	// Keep the Hub's palette out of the editor's persisted theme settings.
 	if (Engine::get_singleton()->is_project_manager_hint()) {
-		const HubPalette colors = HubPalette::get(config.dark_theme);
+		config.preset = config.dark_theme ? "Rebot Dark" : "Rebot Light";
+		const RebotPalette colors = RebotPalette::get(config.dark_theme);
 		config.base_color = colors.panel;
 		config.accent_color = colors.accent;
 		config.contrast = config.dark_theme ? 0.19 : -0.07;

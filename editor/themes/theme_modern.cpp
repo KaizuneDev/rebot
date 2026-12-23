@@ -34,6 +34,7 @@
 #include "editor/editor_string_names.h"
 #include "editor/settings/editor_settings.h"
 #include "editor/themes/editor_scale.h"
+#include "editor/themes/rebot_palette.h"
 #include "editor/themes/editor_theme_manager.h"
 #include "scene/gui/graph_edit.h"
 #include "scene/resources/dpi_texture.h"
@@ -131,6 +132,18 @@ void ThemeModern::populate_shared_styles(const Ref<EditorTheme> &p_theme, Editor
 		p_config.font_placeholder_color = p_config.font_disabled_color;
 		p_config.font_outline_color = Color(1, 1, 1, 0);
 
+		if (p_config.preset == "Rebot Dark" || p_config.preset == "Rebot Light") {
+			const RebotPalette c = RebotPalette::get(p_config.dark_theme);
+			p_config.font_color = c.text;
+			p_config.font_secondary_color = c.muted;
+			p_config.font_focus_color = c.accent;
+			p_config.font_pressed_color = c.accent;
+			p_config.font_placeholder_color = c.muted;
+			p_config.success_color = c.success;
+			p_config.error_color = c.error;
+			p_config.warning_color = c.warning;
+		}
+
 		// Colors designed for dark backgrounds, even when using a light theme.
 		// This is used for 3D editor overlay texts.
 		if (p_config.dark_theme) {
@@ -214,6 +227,25 @@ void ThemeModern::populate_shared_styles(const Ref<EditorTheme> &p_theme, Editor
 		p_config.disabled_border_color = p_config.mono_color.inverted().lerp(p_config.base_color, 0.7);
 		p_config.disabled_bg_color = p_config.mono_color.inverted().lerp(p_config.base_color, 0.9);
 		p_config.separator_color = p_config.dark_theme ? Color(0, 0, 0, 0.4) : Color(0, 0, 0, 0.2);
+
+		if (p_config.preset == "Rebot Dark" || p_config.preset == "Rebot Light") {
+			const RebotPalette c = RebotPalette::get(p_config.dark_theme);
+			p_config.surface_lowest_color = c.rail;
+			p_config.surface_lower_color = c.canvas;
+			p_config.surface_low_color = c.canvas.lerp(c.panel, 0.5);
+			p_config.surface_base_color = c.panel;
+			p_config.surface_high_color = c.raised;
+			p_config.surface_higher_color = c.raised.lerp(c.stroke, 0.5);
+			p_config.surface_highest_color = c.stroke;
+			p_config.surface_popup_color = c.panel;
+			p_config.separator_color = c.stroke;
+			p_config.button_normal_color = c.raised;
+			p_config.button_border_normal_color = c.stroke;
+			p_config.button_hover_color = c.raised.lerp(c.accent, 0.12);
+			p_config.button_pressed_color = c.selected;
+			p_config.flat_button_pressed_color = c.selected;
+			p_config.flat_button_hover_color = c.raised;
+		}
 
 		p_theme->set_color("selection_color", EditorStringName(Editor), p_config.selection_color);
 		p_theme->set_color("disabled_border_color", EditorStringName(Editor), p_config.disabled_border_color);
