@@ -1,0 +1,92 @@
+name: Rebot validation
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ledger:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+      - run: python3 misc/scripts/rebot_release_check.py
+      - run: python3 -m compileall -q tests/physics/physx modules/mono/tests/rebot misc/scripts/rebot_release_check.py
+  windows-physics:
+    needs: ledger
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-dotnet@d4c94342e560b34958eacfc5d055d21461ed1c5d
+        with:
+          dotnet-version: '10.0.x'
+      - run: python -m pip install scons==4.11.1
+      - run: ./misc/scripts/build_physx.ps1
+      - name: Build CPU solver, editor and runtime
+        env:
+          REBOT_PHYSX: '1'
+        run: |
+          $flags = @('platform=windows','arch=x86_64','module_mono_enabled=yes','optimize=none','debug_symbols=no','d3d12=no','angle=no','accesskit=no','scu_build=yes','scu_limit=8','-j4')
+          scons @flags target=editor
+          if ($LASTEXITCODE) { exit 1 }
+          scons @flags target=template_release
+      - name: Regenerate bindings and build managed tools
+        run: |
+          ./bin/godot.windows.editor.x86_64.mono.console.exe --headless --generate-mono-glue ./modules/mono/glue
+          if ($LASTEXITCODE) { exit 1 }
+          python modules/mono/build_scripts/build_assemblies.py --godot-output-dir ./bin
+      - run: dotnet test modules/mono/editor/Godot.NET.Sdk/Godot.SourceGenerators.Tests/Godot.SourceGenerators.Tests.csproj -c Release --no-build --no-restore
+      - run: python tests/physics/physx/verify.py bin/godot.windows.editor.x86_64.mono.console.exe
+      - run: python modules/mono/tests/rebot/verify_relay.py bin/godot.windows.editor.x86_64.mono.console.exe --physx --export-to bin/ci-player
+      - name: Verify private packages
+        run: |
+          $runtime = (Get-Content bin/ci-player/data_Relay_windows_x86_64/Relay.runtimeconfig.json -Raw | ConvertFrom-Json).runtimeOptions.includedFrameworks[0].version
+          python misc/scripts/package_rebot_preview.py bin/ci-player "bin/m8-relay-cache/microsoft.netcore.app.runtime.win-x64/$runtime" bin/qa
+          if ($LASTEXITCODE) { exit 1 }
+          python misc/scripts/rebot_release_check.py --archives bin/qa --cache "$HOME/.nuget/packages" --write-sbom bin/qa.cdx.json
+      - name: Block unreviewed redistribution
+        if: github.event_name == 'workflow_dispatch'
+        run: python misc/scripts/rebot_release_check.py --archives bin/qa --cache "$HOME/.nuget/packages" --release
+  desktop-smoke:
+    needs: ledger
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { host: ubuntu-24.04, platform: linuxbsd, arch: x86_64, extra: '' }
+          - { host: macos-15, platform: macos, arch: arm64, extra: 'vulkan=no' }
+          - { host: macos-15-intel, platform: macos, arch: x86_64, extra: 'metal=no vulkan=no' }
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-dotnet@d4c94342e560b34958eacfc5d055d21461ed1c5d
+        with:
+          dotnet-version: '10.0.x'
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxcursor-dev libxinerama-dev libxrandr-dev libxi-dev libasound2-dev libpulse-dev libudev-dev libwayland-dev libwayland-bin libxkbcommon-dev libgl-dev
+      - shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          python -m pip install scons==4.11.1
+          for target in editor template_release; do
+            scons -j4 platform=${{ matrix.platform }} arch=${{ matrix.arch }} target="$target" optimize=none debug_symbols=no module_mono_enabled=yes ${{ matrix.extra }}
+          done
+          editor=bin/godot.${{ matrix.platform }}.editor.${{ matrix.arch }}.mono
+          "$editor" --headless --generate-mono-glue ./modules/mono/glue
+          python modules/mono/build_scripts/build_assemblies.py --godot-output-dir ./bin
+          python modules/mono/tests/rebot/physics_parity.py "$editor"
+          python modules/mono/tests/rebot/verify_relay.py "$editor"

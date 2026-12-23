@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "Rebot.Editor": {
+        "type": "Direct",
+        "requested": "[1.0.0-dev.8, )",
+        "resolved": "1.0.0-dev.8",
+        "contentHash": "D5UugGH2/Gx15T7g/CGzC9P6K9OxKuuME3yJEKPTj7HQaNSFD2qAVHTHiBwnMR2trInbk5TTbK6Me2K4562yrg==",
+        "dependencies": {
+          "Rebot.Engine": "1.0.0-dev.8"
+        }
+      },
+      "Rebot.Engine": {
+        "type": "Direct",
+        "requested": "[1.0.0-dev.8, )",
+        "resolved": "1.0.0-dev.8",
+        "contentHash": "/FSpEhzzR8ga6PHR2+zhEr72a0eR2T+tAg4oRhPhgdMJ0E3s4e9eJGoTF++mpkWsfTTeZD5d5ZhDr+DSyBu5xw=="
+      },
+      "Rebot.Generators": {
+        "type": "Direct",
+        "requested": "[1.0.0-dev.8, )",
+        "resolved": "1.0.0-dev.8",
+        "contentHash": "M+0uQywhWlQbmG6ohw9hFwWm4bB7Ez8uMFmL8CxQGyiYZUXhWwDV+GlYtex4DjMfRDsysgfvaPWpQnypQU2MDQ=="
+      }
+    }
+  }
+}

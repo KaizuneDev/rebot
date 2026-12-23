@@ -31,6 +31,12 @@ def archive(destination, members):
     with zipfile.ZipFile(destination) as check:
         if check.testzip() is not None:
             raise ValueError(f"Archive verification failed for {destination}")
+        if sorted(check.namelist()) != sorted(members):
+            raise ValueError("Unexpected archive file set")
+        for name, path in members.items():
+            with path.open("rb") as original, check.open(name) as packed:
+                if hashlib.file_digest(original, "sha256").digest() != hashlib.file_digest(packed, "sha256").digest():
+                    raise ValueError(f"Archive input mismatch: {name}")
 
 
 def package(export, runtime_notices, output):
@@ -42,16 +48,20 @@ def package(export, runtime_notices, output):
     if not any(export.rglob("Relay.dll")) or any(export.rglob("GodotSharpEditor.dll")):
         raise ValueError("Managed player dependency check failed")
     output.mkdir(parents=True, exist_ok=False)
-    licenses = {name: ROOT / name for name in ("LICENSE.txt", "COPYRIGHT.txt", "AUTHORS.md", "THIRD_PARTY_LICENSES.md")}
+    licenses = {name: ROOT / name for name in ("LICENSE.txt", "COPYRIGHT.txt", "AUTHORS.md", "THIRD_PARTY_LICENSES.md", "THIRD_PARTY_NOTICES.txt", "REBOT_THIRD_PARTY_LICENSES.md")}
     sources = subprocess.check_output(
         ["git", "ls-files", "-z", "--", "examples/relay", "REBOT_*.md", "README.md", "misc/logo"], cwd=ROOT
     ).decode().split("\0")
     editor = {name: ROOT / name for name in sources if name}
     editor.update(licenses)
+    # Carry the Windows template separately; never bundle the local editor data directory.
+    templates = dict(licenses)
     for target in ("editor", "template_release"):
         for ending in ("exe", "console.exe"):
             name = f"godot.windows.{target}.x86_64.mono.{ending}"
             editor["bin/" + name] = BIN / name
+            if target == "template_release":
+                templates["bin/" + name] = BIN / name
     for path in relative_files(BIN / "GodotSharp"):
         if path.suffix in (".dll", ".exe", ".xml", ".json"):
             editor[path.relative_to(ROOT).as_posix()] = path
@@ -75,9 +85,9 @@ def package(export, runtime_notices, output):
             raise ValueError(f"Review unexpected export file before bundling: {path}")
     for name in ("LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT"):
         game["dotnet-notices/" + name] = runtime_notices / name
-    for title, members in (("SDK", sdk), ("Relay-win64", game), ("Editor-win64", editor)):
+    for title, members in (("SDK", sdk), ("Relay-win64", game), ("Runtime-win64", templates), ("Editor-win64", editor)):
         archive(output / f"Rebot-{title}-{VERSION}.zip", members)
-    with (output / "SHA256SUMS").open("x", encoding="utf-8", newline="\n") as manifest:
+    with (output / "SHA256SUMS.txt").open("x", encoding="utf-8", newline="\n") as manifest:
         for path in sorted(output.glob("*.zip")):
             digest = hashlib.sha256()
             with path.open("rb") as stream:
