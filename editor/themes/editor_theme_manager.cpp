@@ -30,6 +30,9 @@
 
 #include "editor_theme_manager.h"
 
+#include "core/config/engine.h"
+#include "editor/project_manager/hub_palette.h"
+
 #include "core/error/error_macros.h"
 #include "core/io/resource_loader.h"
 #include "core/object/callable_mp.h"
@@ -432,6 +435,15 @@ EditorThemeManager::ThemeConfiguration EditorThemeManager::_create_theme_config(
 
 	config.dark_theme = is_dark_theme();
 	config.dark_icon_and_font = is_dark_icon_and_font();
+	// Keep the Hub's palette out of the editor's persisted theme settings.
+	if (Engine::get_singleton()->is_project_manager_hint()) {
+		const HubPalette colors = HubPalette::get(config.dark_theme);
+		config.base_color = colors.panel;
+		config.accent_color = colors.accent;
+		config.contrast = config.dark_theme ? 0.19 : -0.07;
+		config.corner_radius = 6;
+		config.dark_icon_and_font = config.dark_theme;
+	}
 
 	config.base_margin = config.base_spacing;
 	config.increased_margin = config.base_spacing + config.extra_spacing * 0.75;
@@ -746,6 +758,14 @@ void EditorThemeManager::set_theme_outdated() {
 }
 
 bool EditorThemeManager::is_dark_theme() {
+	if (Engine::get_singleton()->is_project_manager_hint()) {
+		int mode = EDITOR_GET("project_manager/hub_theme");
+		DisplayServer *display = DisplayServer::get_singleton();
+		if (mode == 2 && display && display->is_dark_mode_supported()) {
+			return display->is_dark_mode();
+		}
+		return mode != 1;
+	}
 	Color base_color = EDITOR_GET("interface/theme/base_color");
 	return base_color.get_luminance() < 0.5;
 }

@@ -116,18 +116,19 @@ void ProjectManager::_notification(int p_what) {
 			filter_option->select(default_sorting);
 			project_list->set_order_option(default_sorting, false);
 
-			_select_main_view(MAIN_VIEW_PROJECTS);
+			DisplayServer::get_singleton()->set_system_theme_change_callback(callable_mp(this, &ProjectManager::_system_theme_changed));
+			_select_main_view(int(EDITOR_GET("project_manager/start_page")) == 1 ? MAIN_VIEW_PROJECTS : MAIN_VIEW_HOME);
 			_update_list_placeholder();
 			_titlebar_resized();
 			_update_compact_mode(true);
 		} break;
 
 		case NOTIFICATION_TRANSLATION_CHANGED: {
-			// TRANSLATORS: This refers to the application where users manage their Godot projects.
-			SceneTree::get_singleton()->get_root()->set_title(GODOT_VERSION_NAME + String(" - ") + TTR("Project Manager", "Application"));
+			// TRANSLATORS: This refers to the application where users manage their Rebot projects.
+			SceneTree::get_singleton()->get_root()->set_title(GODOT_VERSION_NAME + String(" - ") + TTR("Project Hub"));
 
 			const String line1 = TTR("You don't have any projects yet.");
-			const String line2 = TTR("Get started by creating a new one,\nimporting one that exists, or by downloading a project template from the Asset Store!");
+			const String line2 = TTR("Create a project from a local template, import one or scan a folder.");
 			empty_list_message->set_text(vformat("[center][b]%s[/b] %s[/center]", line1, line2));
 
 			_titlebar_resized();
@@ -154,7 +155,6 @@ void ProjectManager::_notification(int p_what) {
 			_update_list_placeholder();
 		} break;
 		case NOTIFICATION_RESIZED: {
-			project_list->resize_project_titles();
 			_update_compact_mode();
 		} break;
 	}
@@ -193,13 +193,10 @@ void ProjectManager::_build_icon_type_cache(Ref<Theme> p_theme) {
 
 // Hides certain parts of the Project Manager when window width gets smaller than combined_minimum_size.
 void ProjectManager::_update_compact_mode(bool p_reset_threshold) {
-	if (p_reset_threshold) {
-		project_list_sidebar->show();
-		compact_mode_threshold = root_container->get_combined_minimum_size().width;
-	}
-
-	bool compact_mode = get_size().width < compact_mode_threshold;
-	project_list_sidebar->set_visible(!compact_mode);
+	const bool compact = get_size().x < 930 * EDSCALE;
+	hub_rail->set_custom_minimum_size(Size2((compact ? 146 : 196) * EDSCALE, 0));
+	hub_art->set_visible(!compact);
+	project_list_sidebar->set_visible(!project_list->get_selected_project_keys().is_empty() || project_list->is_any_project_missing());
 }
 
 void ProjectManager::_update_size_limits() {
@@ -238,6 +235,7 @@ void ProjectManager::_update_theme(bool p_skip_creation) {
 		DisplayServer::set_early_window_clear_color_override(true, theme->get_color("background", EditorStringName(Editor)));
 	}
 
+	_apply_hub_theme();
 	Vector<Ref<Theme>> editor_themes;
 	editor_themes.push_back(theme);
 	editor_themes.push_back(ThemeDB::get_singleton()->get_default_theme());
@@ -268,8 +266,15 @@ void ProjectManager::_update_theme(bool p_skip_creation) {
 		root_container->add_theme_constant_override("margin_right", top_bar_separation);
 		main_vbox->add_theme_constant_override("separation", top_bar_separation);
 
-		background_panel->add_theme_style_override(SceneStringName(panel), get_theme_stylebox("Background", EditorStringName(EditorStyles)));
-		main_view_container->add_theme_style_override(SceneStringName(panel), get_theme_stylebox("panel_container", "ProjectManager"));
+		_set_main_view_icon(MAIN_VIEW_HOME, get_editor_theme_icon("GridLayout"));
+		_set_main_view_icon(MAIN_VIEW_TEMPLATES, get_editor_theme_icon("ContainerLayout"));
+		_set_main_view_icon(MAIN_VIEW_LIBRARY, get_editor_theme_icon("AssetStore"));
+		_set_main_view_icon(MAIN_VIEW_SETTINGS, get_editor_theme_icon("Tools"));
+		hub_art->set_texture(get_editor_theme_icon("RebotOrbit"));
+		hub_create->set_button_icon(get_editor_theme_icon("Add"));
+		hub_import->set_button_icon(get_editor_theme_icon("Folder"));
+		hub_cards->set_button_icon(get_editor_theme_icon("Grid"));
+		hub_favorites->set_button_icon(get_editor_theme_icon("Favorites"));
 
 		title_bar_logo->set_button_icon(get_editor_theme_icon("TitleBarLogo"));
 
@@ -279,7 +284,7 @@ void ProjectManager::_update_theme(bool p_skip_creation) {
 		// Project list.
 		{
 			loading_label->add_theme_font_override(SceneStringName(font), get_theme_font("bold", EditorStringName(EditorFonts)));
-			project_list_panel->add_theme_style_override(SceneStringName(panel), get_theme_stylebox("project_list", "ProjectManager"));
+			project_list_panel->add_theme_style_override(SceneStringName(panel), memnew(StyleBoxEmpty));
 
 			empty_list_create_project->set_button_icon(get_editor_theme_icon("Add"));
 			empty_list_import_project->set_button_icon(get_editor_theme_icon("Load"));
@@ -356,8 +361,10 @@ Button *ProjectManager::_add_main_view(MainViewTab p_id, const String &p_name, c
 	ERR_FAIL_COND_V(main_view_toggle_map.has(p_id), nullptr);
 
 	Button *toggle_button = memnew(Button);
-	toggle_button->set_flat(true);
-	toggle_button->set_theme_type_variation("MainScreenButton");
+	toggle_button->set_theme_type_variation("HubNavigation");
+	toggle_button->set_text_alignment(HORIZONTAL_ALIGNMENT_LEFT);
+	toggle_button->set_custom_minimum_size(Size2(0, 42 * EDSCALE));
+	toggle_button->add_theme_constant_override("h_separation", 12 * EDSCALE);
 	toggle_button->set_toggle_mode(true);
 	toggle_button->set_button_group(main_view_toggles_group);
 	toggle_button->set_text(p_name);
@@ -409,6 +416,12 @@ void ProjectManager::_select_main_view(int p_id) {
 	}
 	main_view_toggle_map[current_main_view]->set_pressed_no_signal(true);
 	main_view_map[current_main_view]->set_visible(true);
+	if (view_id == MAIN_VIEW_HOME) {
+		_refresh_recents();
+	} else if (view_id == MAIN_VIEW_SETTINGS) {
+		hub_location->set_text(ProjectOperations::get_default_project_path());
+		hub_path_message->set_text("");
+	}
 
 #ifndef ANDROID_ENABLED
 	if (current_main_view == MAIN_VIEW_PROJECTS && search_box->is_inside_tree()) {
@@ -561,6 +574,7 @@ void ProjectManager::_update_list_placeholder() {
 }
 
 void ProjectManager::_scan_projects() {
+	_select_main_view(MAIN_VIEW_PROJECTS);
 	scan_dir->popup_file_dialog();
 }
 
@@ -847,7 +861,12 @@ void ProjectManager::_import_project() {
 }
 
 void ProjectManager::_new_project() {
+	_create_from_template(EDITOR_GET("project_manager/project_template"));
+}
+
+void ProjectManager::_create_from_template(int p_template) {
 	project_dialog->set_mode(ProjectDialog::MODE_NEW);
+	project_dialog->set_project_template(p_template);
 	project_dialog->show_dialog();
 }
 
@@ -919,7 +938,7 @@ void ProjectManager::_erase_project() {
 	} else {
 		confirm_message = TTRC("Remove this project from the list?");
 	}
-	//delete_project_contents->set_pressed(false);
+	confirm_message += "\n" + TTR("Files on disk will not be deleted.");
 #endif // WEB_ENABLED
 
 	erase_ask_label->set_text(confirm_message);
@@ -964,6 +983,9 @@ void ProjectManager::_update_project_buttons() {
 	}
 
 	erase_btn->set_disabled(empty_selection);
+#if defined(WINDOWS_ENABLED) || defined(MACOS_ENABLED) || defined(LINUXBSD_ENABLED)
+	trash_button->set_visible(!_eligible_trash_path().is_empty());
+#endif
 	open_btn->set_disabled(empty_selection || is_missing_project_selected);
 	open_options_btn->set_disabled(empty_selection || is_missing_project_selected);
 	rename_btn->set_disabled(empty_selection || is_missing_project_selected);
@@ -975,6 +997,7 @@ void ProjectManager::_update_project_buttons() {
 #endif
 
 	erase_missing_btn->set_disabled(!project_list->is_any_project_missing());
+	project_list_sidebar->set_visible(!empty_selection || project_list->is_any_project_missing());
 }
 
 void ProjectManager::_open_options_popup() {
@@ -1116,6 +1139,8 @@ void ProjectManager::_open_web_documentation() const {
 #endif // WEB_ENABLED
 
 void ProjectManager::_on_project_created(const String &dir, bool edit) {
+	_select_main_view(MAIN_VIEW_PROJECTS);
+	hub_favorites->set_pressed(false);
 	project_list->add_project(dir, false);
 	project_list->save_config();
 	search_box->clear();
@@ -1717,7 +1742,7 @@ ProjectManager::ProjectManager() {
 
 		title_bar_logo = memnew(Button);
 		title_bar_logo->set_flat(true);
-		title_bar_logo->set_tooltip_text(TTR("About Godot"));
+		title_bar_logo->set_tooltip_text(TTR("About Rebot Engine"));
 		left_hbox->add_child(title_bar_logo);
 		title_bar_logo->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_show_about));
 
@@ -1749,12 +1774,11 @@ ProjectManager::ProjectManager() {
 			title_bar->add_child(left_spacer);
 		}
 
-		main_view_toggles = memnew(HBoxContainer);
-		main_view_toggles->set_alignment(BoxContainer::ALIGNMENT_CENTER);
-		main_view_toggles->set_h_size_flags(Control::SIZE_EXPAND_FILL);
-		main_view_toggles->set_stretch_ratio(2.0);
-		title_bar->add_child(main_view_toggles);
-		title_bar->set_center_control(main_view_toggles);
+		Label *caption = memnew(Label(TTRC("Project Hub")));
+		caption->set_horizontal_alignment(HORIZONTAL_ALIGNMENT_CENTER);
+		caption->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+		title_bar->add_child(caption);
+		title_bar->set_center_control(caption);
 
 		if (can_expand) {
 			// Spacer to center main toggles.
@@ -1778,7 +1802,7 @@ ProjectManager::ProjectManager() {
 
 		quick_settings_button = memnew(Button);
 		quick_settings_button->set_flat(true);
-		quick_settings_button->set_text(TTRC("Settings"));
+		quick_settings_button->set_text(TTRC("Preferences"));
 		right_hbox->add_child(quick_settings_button);
 		quick_settings_button->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_show_quick_settings));
 
@@ -1790,14 +1814,30 @@ ProjectManager::ProjectManager() {
 		}
 	}
 
+	HBoxContainer *shell = memnew(HBoxContainer);
+	shell->add_theme_constant_override("separation", 0);
+	shell->set_v_size_flags(SIZE_EXPAND_FILL);
+	main_vbox->add_child(shell);
+	hub_rail = memnew(PanelContainer);
+	shell->add_child(hub_rail);
+	main_view_toggles = memnew(VBoxContainer);
+	main_view_toggles->add_theme_constant_override("separation", 6 * EDSCALE);
+	hub_rail->add_child(main_view_toggles);
 	main_view_container = memnew(PanelContainer);
-	main_view_container->set_v_size_flags(Control::SIZE_EXPAND_FILL);
-	main_vbox->add_child(main_view_container);
+	main_view_container->set_h_size_flags(SIZE_EXPAND_FILL);
+	shell->add_child(main_view_container);
 
 	// Project list view.
 	{
 		local_projects_vb = memnew(VBoxContainer);
 		local_projects_vb->set_name("LocalProjectsTab");
+		local_projects_vb->add_theme_constant_override("separation", 14 * EDSCALE);
+		HBoxContainer *heading = memnew(HBoxContainer);
+		local_projects_vb->add_child(heading);
+		Label *caption = memnew(Label(TTRC("Projects")));
+		caption->set_theme_type_variation("HubHeading");
+		caption->set_h_size_flags(SIZE_EXPAND_FILL);
+		heading->add_child(caption);
 		_add_main_view(MAIN_VIEW_PROJECTS, TTRC("Projects"), Ref<Texture2D>(), local_projects_vb);
 
 		// Project list's top bar.
@@ -1810,19 +1850,20 @@ ProjectManager::ProjectManager() {
 			create_btn->set_text(TTRC("Create"));
 			create_btn->set_shortcut(ED_SHORTCUT("project_manager/new_project", TTRC("New Project"), KeyModifierMask::CMD_OR_CTRL | Key::N));
 			create_btn->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_new_project));
-			hb->add_child(create_btn);
+			create_btn->set_theme_type_variation("HubPrimary");
+			heading->add_child(create_btn);
 
 			import_btn = memnew(Button);
 			import_btn->set_text(TTRC("Import"));
 			import_btn->set_shortcut(ED_SHORTCUT("project_manager/import_project", TTRC("Import Project"), KeyModifierMask::CMD_OR_CTRL | Key::I));
 			import_btn->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_import_project));
-			hb->add_child(import_btn);
+			heading->add_child(import_btn);
 
 			scan_btn = memnew(Button);
 			scan_btn->set_text(TTRC("Scan"));
 			scan_btn->set_shortcut(ED_SHORTCUT("project_manager/scan_projects", TTRC("Scan Projects"), KeyModifierMask::CMD_OR_CTRL | Key::S));
 			scan_btn->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_scan_projects));
-			hb->add_child(scan_btn);
+			heading->add_child(scan_btn);
 
 			loading_label = memnew(Label(TTRC("Loading, please wait...")));
 			loading_label->set_accessibility_live(AccessibilityServerEnums::AccessibilityLiveMode::LIVE_ASSERTIVE);
@@ -1852,6 +1893,17 @@ ProjectManager::ProjectManager() {
 			filter_option->set_accessibility_name(TTRC("Sort:"));
 			filter_option->connect(SceneStringName(item_selected), callable_mp(this, &ProjectManager::_on_order_option_changed));
 			hb->add_child(filter_option);
+			hub_favorites = memnew(Button);
+			hub_favorites->set_toggle_mode(true);
+			hub_favorites->set_tooltip_text(TTRC("Favorites only"));
+			hub_favorites->connect(SceneStringName(toggled), callable_mp(this, &ProjectManager::_set_hub_favorites));
+			hb->add_child(hub_favorites);
+			hub_cards = memnew(Button);
+			hub_cards->set_toggle_mode(true);
+			hub_cards->set_pressed_no_signal(EDITOR_GET("project_manager/project_cards"));
+			hub_cards->set_tooltip_text(TTRC("Toggle cards / compact list"));
+			hub_cards->connect(SceneStringName(toggled), callable_mp(this, &ProjectManager::_set_hub_cards));
+			hb->add_child(hub_cards);
 
 			filter_option->add_item(TTRC("Last Edited"));
 			filter_option->add_item(TTRC("Name"));
@@ -1933,19 +1985,11 @@ ProjectManager::ProjectManager() {
 				empty_list_placeholder->add_child(empty_list_online_warning);
 			}
 
-			// The side bar with the edit, run, rename, etc. buttons.
+			// Selection actions wrap below the browser, not in a permanent side panel.
 			project_list_sidebar = memnew(VBoxContainer);
-			project_list_sidebar->set_custom_minimum_size(Size2(120, 120) * EDSCALE);
-			project_list_hbox->add_child(project_list_sidebar);
-
-			project_list_sidebar->add_child(memnew(HSeparator));
-
-			ScrollContainer *sidebar_scroll_containter = memnew(ScrollContainer);
-			sidebar_scroll_containter->set_horizontal_scroll_mode(ScrollContainer::SCROLL_MODE_DISABLED);
-			sidebar_scroll_containter->set_v_size_flags(Control::SIZE_EXPAND_FILL);
-			project_list_sidebar->add_child(sidebar_scroll_containter);
-			VBoxContainer *sidebar_buttons_containter = memnew(VBoxContainer);
-			sidebar_scroll_containter->add_child(sidebar_buttons_containter);
+			local_projects_vb->add_child(project_list_sidebar);
+			HFlowContainer *sidebar_buttons_containter = memnew(HFlowContainer);
+			project_list_sidebar->add_child(sidebar_buttons_containter);
 
 			open_btn_container = memnew(HBoxContainer);
 			open_btn_container->set_anchors_preset(Control::PRESET_FULL_RECT);
@@ -2009,6 +2053,13 @@ ProjectManager::ProjectManager() {
 			erase_btn->set_shortcut(ED_SHORTCUT("project_manager/remove_project", TTRC("Remove Project"), Key::KEY_DELETE));
 			erase_btn->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_erase_project));
 			sidebar_buttons_containter->add_child(erase_btn);
+#if defined(WINDOWS_ENABLED) || defined(MACOS_ENABLED) || defined(LINUXBSD_ENABLED)
+			trash_button = memnew(Button);
+			trash_button->set_text(TTRC("Delete from disk..."));
+			trash_button->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_ask_trash_project));
+			sidebar_buttons_containter->add_child(trash_button);
+			trash_button->hide();
+#endif
 
 			erase_missing_btn = memnew(Button);
 			erase_missing_btn->set_text(TTRC("Remove Missing"));
@@ -2025,7 +2076,8 @@ ProjectManager::ProjectManager() {
 			donate_btn = memnew(Button);
 			donate_btn->set_text(TTRC("Donate"));
 			donate_btn->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_open_donate_page));
-			project_list_sidebar->add_child(donate_btn);
+			donate_btn->set_text(TTRC("Support Godot"));
+			main_view_toggles->add_child(donate_btn);
 
 #ifdef WEB_ENABLED
 			erase_btn->set_text(TTRC("Delete"));
@@ -2083,6 +2135,7 @@ ProjectManager::ProjectManager() {
 		}
 		add_child(scan_dir);
 		scan_dir->connect("dir_selected", callable_mp(project_list, &ProjectList::find_projects));
+		_build_hub();
 
 		erase_missing_ask = memnew(ConfirmationDialog);
 		erase_missing_ask->set_flag(Window::FLAG_RESIZE_DISABLED, true);
@@ -2102,11 +2155,15 @@ ProjectManager::ProjectManager() {
 		erase_ask_label->set_focus_mode(FOCUS_ACCESSIBILITY);
 		erase_ask_vb->add_child(erase_ask_label);
 
-		// Comment out for now until we have a better warning system to
-		// ensure users delete their project only.
-		//delete_project_contents = memnew(CheckBox);
-		//delete_project_contents->set_text(TTRC("Also delete project contents (no undo!)"));
-		//erase_ask_vb->add_child(delete_project_contents);
+#if defined(WINDOWS_ENABLED) || defined(MACOS_ENABLED) || defined(LINUXBSD_ENABLED)
+		trash_dialog = memnew(ConfirmationDialog);
+		trash_dialog->set_title(TTRC("Delete project from disk?"));
+		trash_dialog->set_ok_button_text(TTRC("Delete entire folder"));
+		trash_confirmation = memnew(LineEdit);
+		trash_dialog->add_child(trash_confirmation);
+		trash_dialog->connect(SceneStringName(confirmed), callable_mp(this, &ProjectManager::_trash_project_confirmed));
+		add_child(trash_dialog);
+#endif
 
 		multi_open_ask = memnew(ConfirmationDialog);
 		multi_open_ask->set_flag(Window::FLAG_RESIZE_DISABLED, true);
@@ -2331,6 +2388,7 @@ ProjectManager::ProjectManager() {
 }
 
 ProjectManager::~ProjectManager() {
+	DisplayServer::get_singleton()->set_system_theme_change_callback(Callable());
 	singleton = nullptr;
 	EditorInspector::cleanup_plugins();
 

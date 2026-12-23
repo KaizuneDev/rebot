@@ -37,6 +37,7 @@
 class AcceptDialog;
 class Button;
 class HFlowContainer;
+class GridContainer;
 class Label;
 class PopupMenu;
 class ProjectList;
@@ -55,6 +56,7 @@ class ProjectListItemControl : public HBoxContainer {
 	Label *project_path = nullptr;
 	Label *last_edited_info = nullptr;
 	Label *project_version = nullptr;
+	Button *open_button = nullptr;
 	TextureRect *project_unsupported_features = nullptr;
 	TextureRect *project_different_version = nullptr;
 	HFlowContainer *tag_container = nullptr;
@@ -85,6 +87,7 @@ class ProjectListItemControl : public HBoxContainer {
 	void _favorite_button_pressed();
 	void _explore_button_pressed();
 	void _request_menu();
+	void _open_item();
 
 	ProjectList *get_list() const;
 
@@ -92,12 +95,6 @@ class ProjectListItemControl : public HBoxContainer {
 	void _accessibility_action_scroll_into_view(const Variant &p_data);
 	void _accessibility_action_focus(const Variant &p_data);
 	void _accessibility_action_blur(const Variant &p_data);
-
-private:
-	// Caches for resizing project titles.
-
-	int title_fullsize_cache = 0;
-	int tag_size_cache = 0;
 
 protected:
 	void _notification(int p_what);
@@ -119,9 +116,7 @@ public:
 	void set_is_favorite(bool p_favorite);
 	void set_is_missing(bool p_missing);
 	void set_is_grayed(bool p_grayed);
-	void set_project_title_autowrap();
 
-	void resize_project_title(const int p_title_size);
 
 	ProjectListItemControl();
 };
@@ -159,6 +154,7 @@ public:
 		String project_name;
 		String description;
 		String project_version;
+		String project_type;
 		PackedStringArray tags;
 		String tag_sort_string;
 		String path;
@@ -220,8 +216,6 @@ public:
 		String get_last_edited_string() const;
 	};
 
-	int title_size_cache = 0;
-	int window_size_cache = 0;
 
 private:
 	String _config_path;
@@ -238,7 +232,8 @@ private:
 	HashSet<String> _selected_project_paths;
 	String _last_clicked; // Project key
 
-	VBoxContainer *project_list_vbox = nullptr;
+	GridContainer *project_list_vbox = nullptr;
+	bool favorites_only = false;
 	PopupMenu *project_context_menu = nullptr;
 
 	// Projects scan.
@@ -340,9 +335,8 @@ public:
 	int get_single_selected_index() const;
 	void erase_selected_projects(bool p_delete_project_contents);
 
-	// Resize project titles.
 
-	void resize_project_titles();
+	void update_columns();
 
 	// Missing projects.
 

@@ -61,6 +61,7 @@ class ProjectList;
 class QuickSettingsDialog;
 class RichTextLabel;
 class TabContainer;
+class TextureRect;
 class VBoxContainer;
 
 class ProjectManager : public Control {
@@ -103,16 +104,40 @@ class ProjectManager : public Control {
 	Control *right_menu_spacer = nullptr;
 	Control *right_spacer = nullptr;
 	Button *title_bar_logo = nullptr;
-	HBoxContainer *main_view_toggles = nullptr;
+	VBoxContainer *main_view_toggles = nullptr;
 	Button *quick_settings_button = nullptr;
 	VBoxContainer *project_list_sidebar = nullptr;
 
-	int compact_mode_threshold = 0;
+	PanelContainer *hub_rail = nullptr;
+	VBoxContainer *hub_recents = nullptr;
+	LineEdit *hub_location = nullptr;
+	Label *hub_path_message = nullptr;
+	EditorFileDialog *hub_picker = nullptr;
+	Button *hub_cards = nullptr;
+	Button *hub_favorites = nullptr;
+	TextureRect *hub_art = nullptr;
+	Button *hub_create = nullptr;
+	Button *hub_import = nullptr;
+	void _build_hub();
+	void _apply_hub_theme();
+	void _refresh_recents();
+	void _open_recent(const String &p_path);
+	void _create_from_template(int p_template);
+	void _save_hub_option(int p_index, const String &p_key);
+	void _apply_location();
+	void _browse_location();
+	void _set_hub_cards(bool p_cards);
+	void _set_hub_favorites(bool p_favorites);
+	void _system_theme_changed();
 	void _update_compact_mode(bool p_reset_threshold = false);
 
 	enum MainViewTab {
+		MAIN_VIEW_HOME,
 		MAIN_VIEW_PROJECTS,
+		MAIN_VIEW_TEMPLATES,
+		MAIN_VIEW_LIBRARY,
 		MAIN_VIEW_ASSETLIB,
+		MAIN_VIEW_SETTINGS,
 		MAIN_VIEW_MAX
 	};
 
@@ -188,9 +213,15 @@ class ProjectManager : public Control {
 
 	ConfirmationDialog *erase_ask = nullptr;
 	Label *erase_ask_label = nullptr;
-	// Comment out for now until we have a better warning system to
-	// ensure users delete their project only.
-	//CheckBox *delete_project_contents = nullptr;
+#if defined(WINDOWS_ENABLED) || defined(MACOS_ENABLED) || defined(LINUXBSD_ENABLED)
+	Button *trash_button = nullptr;
+	ConfirmationDialog *trash_dialog = nullptr;
+	LineEdit *trash_confirmation = nullptr;
+	String trash_candidate;
+	String _eligible_trash_path() const;
+	void _ask_trash_project();
+	void _trash_project_confirmed();
+#endif
 	ConfirmationDialog *erase_missing_ask = nullptr;
 	ConfirmationDialog *multi_open_ask = nullptr;
 	ConfirmationDialog *multi_run_ask = nullptr;
