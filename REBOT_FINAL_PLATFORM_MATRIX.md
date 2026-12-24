@@ -1,0 +1,14 @@
+# Platform matrix | release blocked
+
+Historical job results: [51461439724](https://github.com/KaizuneDev/rebot/actions/runs/51461439724) at `dd0b46045fb11088e264677be2e55e2f4be51beb`. Corrected source job snapshot: [51548870070](https://github.com/KaizuneDev/rebot/actions/runs/51548870070) at `cab7ac004c610a922ca806a65de451d3ba39d64c`. Never combine passes from different revisions into a stable release claim.
+
+| Target | Native | Managed | PhysX | Standalone | Evidence |
+|---|---|---|---|---|---|
+| Windows x64, developer PC | PASS | PASS | PASS | PASS | Incremental MSVC, CPU only, 15 scene tests and independently launched Relay. New packaging changes tested locally, not platform certification. |
+| Windows x64 hosted baseline | PASS | PASS | PASS | PASS | Jobs 159027726322 and 159027726321. Separate byte comparison failed. |
+| Windows corrected hosted | BLOCKED | BLOCKED | BLOCKED | BLOCKED | Jobs 159315871828 and 159315871911 in progress at review; fresh run required for changed managed bridge. |
+| Linux x64 Ubuntu 24.04 | BLOCKED | NOT TESTED | NOT TESTED | NOT TESTED | Baseline GCC compile failed; job 159315871960 in progress at review. |
+| Apple ARM64 | BLOCKED | NOT TESTED | NOT TESTED | NOT TESTED | 159315871790 cancelled before runner assignment; GitHub reported hosted runner capacity. |
+| Apple Intel | BLOCKED | NOT TESTED | NOT TESTED | NOT TESTED | 159315871952 cancelled without runner assignment. |
+
+Linux baseline job 159027726243 failed at project_hub.cpp:159/310/315/348 and hub_downloads.h:153/259. GCC reported callable_mp undeclared; only SCU builds obtained the macro transitively. Added direct includes in both translation units at 4a7ec19c73. No test or subsystem disabled. Compiler annotations were available; the private log endpoint returned HTTP 403. The corrected source must finish a complete Linux build to close the gate. Windows-only MSVC PhysX integration does not provide Linux or Apple PhysX. Non-Windows jobs are native/managed smoke tests, not complete Vulkan/audio, notarization or independent platform export certification.

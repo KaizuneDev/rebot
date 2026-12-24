@@ -1,0 +1,3 @@
+# Independent RC acceptance | NOT TESTED
+
+No candidate was authorized. There is no RC archive, RC download URL, stable tag or accepted installer. Preflight QA and an independently built pair of private Windows previews do not qualify. After exact revision validation, distribution clearance and trusted signatures, independently fetch the authorized candidate; verify its digest, certificate and provenance, then perform clean install, migration, recovery, editor/asset/managed workflows, physics, graphics, audio, Timeline and independent export. Keep evidence from that download before considering stable publication.
