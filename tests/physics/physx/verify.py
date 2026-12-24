@@ -74,6 +74,10 @@ def exercise(editor, backend, fixture, hz=60):
             ):
                 raise RuntimeError("Missing native links, debugger samples or break events")
             return
+        if fixture.name == "stepping.gd":
+            if "REBOT_STEPPING_OK" not in output or not re.search(r"REBOT_STEPPING tick=\d+ last_step=0\.0083", output):
+                raise RuntimeError("Solver hold, single step or speed control failed")
+            return
         if fixture.name == "gear_link.gd":
             # Both couplings must be native SDK joints driven by a native revolute motor.
             required = (
@@ -154,8 +158,8 @@ if __name__ == "__main__":
             Path(__file__).with_name("pair_filter.gd"),
         ):
             exercise(args.editor.resolve(strict=True), name, scene)
-    for fixture in ("parity_extended.gd", "space_recovery.gd", "drive_roundtrip.gd", "link_roundtrip.gd", "gear_link.gd"):
+    for fixture in ("parity_extended.gd", "space_recovery.gd", "drive_roundtrip.gd", "link_roundtrip.gd", "gear_link.gd", "stepping.gd"):
         exercise(args.editor.resolve(), PX, Path(__file__).with_name(fixture))
     for rate in (30, 60, 120):
         exercise(args.editor.resolve(), PX, Path(__file__).with_name("ccd_stress.gd"), rate)
-    print("REBOT_PHYSX_OK backends=3 scenes=17")
+    print("REBOT_PHYSX_OK backends=3 scenes=18")

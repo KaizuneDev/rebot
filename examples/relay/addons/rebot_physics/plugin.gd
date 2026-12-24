@@ -23,6 +23,9 @@ var summary: Label
 var search: LineEdit
 var rows: ItemList
 var overlay: CheckBox
+var hold: Button
+var single: Button
+var speed: SpinBox
 var frame: Dictionary
 var session := -1
 
@@ -47,6 +50,27 @@ func _enter_tree() -> void:
 	overlay.text = "3D overlay"
 	overlay.toggled.connect(func(_enabled): update_overlays())
 	controls.add_child(overlay)
+	# Solver controls travel over the debugger channel to the running game's PhysXSimulation.
+	hold = Button.new()
+	hold.name = "Hold"
+	hold.toggle_mode = true
+	hold.text = "Pause solver"
+	hold.toggled.connect(func(pressed: bool): _control("pause" if pressed else "resume", 0))
+	controls.add_child(hold)
+	single = Button.new()
+	single.name = "Step"
+	single.text = "Step 1"
+	single.pressed.connect(func(): _control("step", 1))
+	controls.add_child(single)
+	speed = SpinBox.new()
+	speed.name = "Speed"
+	speed.min_value = 0.05
+	speed.max_value = 4.0
+	speed.step = 0.05
+	speed.value = 1.0
+	speed.prefix = "speed"
+	speed.value_changed.connect(func(value: float): _control("speed", value))
+	controls.add_child(speed)
 	rows = ItemList.new()
 	rows.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rows.item_activated.connect(_select)
@@ -71,13 +95,28 @@ func _stop(id: int) -> void:
 		summary.text = "Waiting for PhysX CPU • Run with remote debugging and debug/physx/stream_frames enabled."
 		_refresh()
 		update_overlays()
+	_enable_controls(session >= 0)
+
+func _enable_controls(enabled: bool) -> void:
+	hold.disabled = not enabled
+	single.disabled = not enabled
+	speed.editable = enabled
+
+func _control(command: String, value: float) -> void:
+	if session < 0:
+		return
+	receiver.get_session(session).send_message("rebot_physx:control", [command, value])
 
 func _sample(data: Dictionary, id: int) -> void:
 	if not data.has_all(["space", "bodies", "contacts", "anchors", "awake", "sleeping", "pairs", "solve_us", "adds", "removes", "constraint_bytes", "joints", "active_constraints"]):
 		return
+	var fresh := session != id
 	session = id
 	frame = data
-	summary.text = ("CPU • session %d / space %d • solve %d µs • %d awake / %d asleep • %d joints • %d active constraints • %d contact pairs • %d sampled points • broadphase +%d / −%d • contact constraints %d B" % [id, data.space, data.solve_us, data.awake, data.sleeping, data.joints, data.active_constraints, data.pairs, data.contacts.size(), data.adds, data.removes, data.constraint_bytes])
+	var clock := " • tick %d • step %.4f s • speed %.2f%s" % [data.get("tick", 0), data.get("delta", 0.0), data.get("speed", 1.0), " • HELD" if data.get("paused", false) else ""]
+	summary.text = ("CPU • session %d / space %d • solve %d µs • %d awake / %d asleep • %d joints • %d active constraints • %d contact pairs • %d sampled points • broadphase +%d / −%d • contact constraints %d B" % [id, data.space, data.solve_us, data.awake, data.sleeping, data.joints, data.active_constraints, data.pairs, data.contacts.size(), data.adds, data.removes, data.constraint_bytes]) + clock
+	if fresh:
+		_enable_controls(true)
 	_refresh()
 	if overlay.button_pressed:
 		update_overlays()

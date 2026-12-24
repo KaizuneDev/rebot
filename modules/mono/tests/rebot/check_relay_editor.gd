@@ -27,7 +27,14 @@ func _check() -> void:
 	if not physics or not physics.find_children("*", "ItemList", true, false).size():
 		push_error("Physics debugger not registered")
 		return
-	print("REBOT_PHYSICS_DOCK_OK")
+	# Solver controls exist and stay disabled until a debug session streams a frame.
+	var hold := physics.find_child("Hold", true, false) as Button
+	var step := physics.find_child("Step", true, false) as Button
+	var speed := physics.find_child("Speed", true, false) as SpinBox
+	if not hold or not step or not speed or not hold.disabled or not step.disabled or speed.editable or speed.value != 1.0:
+		push_error("Physics solver controls missing or enabled without a session")
+		return
+	print("REBOT_PHYSICS_DOCK_OK controls=3")
 	if OS.has_environment("REBOT_TEST_GRAPH"):
 		graph.make_visible()
 		var picker: EditorFileDialog = graph.get("picker")

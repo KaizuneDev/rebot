@@ -12,6 +12,7 @@
 #include "../godot_physics_server_3d.h"
 #include "rebot_constraints.h"
 #include "physx_link_3d.h"
+#include "physx_simulation.h"
 #include "scene/3d/physics/joints/joint_3d.h"
 #include "core/debugger/engine_debugger.h"
 #include "core/config/project_settings.h"
@@ -20,6 +21,7 @@
 
 void register_physx_links() {
 	GDREGISTER_CLASS(PhysXLink3D);
+	GDREGISTER_ABSTRACT_CLASS(PhysXSimulation);
 }
 
 namespace {
@@ -218,6 +220,31 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 	HashMap<GodotSpace3D *, World *> worlds;
 	bool trace = false;
 	bool stream_frames = false;
+
+#ifdef DEBUG_ENABLED
+	// Editor dock -> "rebot_physx:control" [command, value]. Runs on the main thread between steps.
+	static Error capture(void *, const String &p_msg, const Array &p_args, bool &r_captured) {
+		r_captured = p_msg == "control" && p_args.size() == 2 && p_args[0].get_type() == Variant::STRING;
+		if (!r_captured) {
+			return OK;
+		}
+		const String command = p_args[0];
+		if (command == "pause") {
+			PhysXSimulation::set_paused(true);
+		} else if (command == "resume") {
+			PhysXSimulation::set_paused(false);
+		} else if (command == "step") {
+			PhysXSimulation::step(CLAMP(int(p_args[1]), 1, 1000));
+		} else if (command == "speed") {
+			PhysXSimulation::set_speed(CLAMP(float(p_args[1]), 0.01f, 100.0f));
+		} else if (command == "reset") {
+			PhysXSimulation::reset_controls();
+		} else {
+			r_captured = false;
+		}
+		return OK;
+	}
+#endif
 
 	void retire(GodotSpace3D *space) {
 		World **slot = worlds.getptr(space);
@@ -573,6 +600,10 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 		frame["contacts"] = world.samples;
 		frame["joints"] = world.joints.size();
 		frame["active_constraints"] = stats.nbActiveConstraints;
+		frame["tick"] = PhysXSimulation::get_tick();
+		frame["delta"] = PhysXSimulation::get_last_step();
+		frame["paused"] = PhysXSimulation::is_paused();
+		frame["speed"] = PhysXSimulation::get_speed();
 		Array bodies;
 		int asleep = 0;
 		int awake = 0;
@@ -765,6 +796,12 @@ public:
 			dispatcher = PxDefaultCpuDispatcherCreate(1);
 		}
 		PhysXLink3D::server_active = dispatcher != nullptr;
+		PhysXSimulation::reset_controls();
+#ifdef DEBUG_ENABLED
+		if (EngineDebugger::is_active()) {
+			EngineDebugger::register_message_capture("rebot_physx", EngineDebugger::Capture(nullptr, &RebotPhysXServer::capture));
+		}
+#endif
 		if (OS::get_singleton()->get_environment("REBOT_PHYSX_GPU") == "1") {
 			WARN_PRINT("PhysX GPU requested but CUDA dynamics are not linked in this CPU build. Using CPU simulation.");
 		}
@@ -775,6 +812,11 @@ public:
 
 	void step(real_t delta) override {
 		if (!active || delta <= 0) {
+			return;
+		}
+		// A held solver leaves every pose, velocity and area state untouched.
+		delta = PhysXSimulation::consume(delta);
+		if (delta <= 0) {
 			return;
 		}
 		_update_shapes();
@@ -806,6 +848,11 @@ public:
 
 	void finish() override {
 		PhysXLink3D::server_active = false;
+#ifdef DEBUG_ENABLED
+		if (EngineDebugger::has_capture("rebot_physx")) {
+			EngineDebugger::unregister_message_capture("rebot_physx");
+		}
+#endif
 		while (!worlds.is_empty()) {
 			retire(worlds.begin()->key);
 		}

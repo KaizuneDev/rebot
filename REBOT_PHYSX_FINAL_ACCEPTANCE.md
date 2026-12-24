@@ -58,3 +58,18 @@ REBOT_COUPLING_OK
 | C# surface | PASS (generated) | `PhysXLink3D.Mode` (`ModeEnum`), `JointA`, `JointB`, `Ratio`, `Fixed` present in regenerated `GodotSharp`; managed lifecycle suite `run.py` exit 0 with the regenerated assemblies |
 
 Unchanged: D03 (general breakability across inherited joints), D04 articulations, D05 GPU, D06 PVD/OmniPVD, D08 stepping controls, D12 independent 2D clock remain FAIL/BLOCKED exactly as listed in `REBOT_ENGINE_1_0_COMPLETE_ENGINEERING_REPORT.md`.
+
+## Simulation stepping controls — D08
+
+`PhysXSimulation` (static, `modules/godot_physics_3d/physx/physx_simulation.h`) holds, single-steps, slows and releases the PhysX solver: `set_paused`, `is_paused`, `step(count)`, `set_speed` (0 < speed <= 100), `get_speed`, `get_tick`, `get_last_step`, `reset_controls`. `RebotPhysXServer::step` consumes the controls before touching any space, so a held solver leaves poses, velocities, areas and the native fallback untouched while `_physics_process` keeps running at the project rate. The same state is reachable from the editor through the debugger channel (`rebot_physx:control` -> pause/resume/step/speed/reset, registered only when a debugger is attached and unregistered at shutdown), and every streamed frame carries `tick`, `delta`, `paused`, `speed` for timestep inspection. C#: `PhysXSimulation.SetPaused/IsPaused/Step/SetSpeed/GetSpeed/GetTick/GetLastStep/ResetControls` (generated).
+
+| Check | Result | Evidence |
+|---|---|---|
+| Hold | PASS | `tests/physics/physx/stepping.gd`: 30 ticks held, position, non-zero velocity and tick count unchanged |
+| Single step | PASS | `step(1)` advances exactly one tick (tick+1, position lower), then holds again for 29 ticks |
+| Speed | PASS | half speed released for 60 ticks at 60 Hz, no damping: dv = -4.8999947 vs -4.9 expected, `last_step` 0.0083333 s |
+| Reset | PASS | `reset_controls` restores live simulation and speed 1 |
+| Editor controls | PASS (presence) / NOT TESTED (round trip) | Relay dock adds `Pause solver`, `Step 1`, `speed` spin box, disabled until a session streams a frame (`REBOT_PHYSICS_DOCK_OK controls=3`); sending over a live remote-debug session is not exercised by the headless suite |
+| Scene-tree pause | NOT APPLICABLE | the controls hold the solver, not the tree; `get_tree().paused` is unchanged |
+
+Suite: `REBOT_PHYSX_OK backends=3 scenes=18`.

@@ -65,7 +65,7 @@ Pin unchanged: NVIDIA PhysX 5.7.0 `176bc52d9605cedf79a5631ca42a42716f5f6d9d`. CP
 | D05 | GPU PhysX | BLOCKED | Static CPU build only, not Vulkan visibility |
 | D06 | PVD/OmniPVD | BLOCKED | Instrumentation disabled by SCsub |
 | D07 | Interactive debugger | NOT TESTED | T3 dock registered only |
-| D08 | Simulation stepping | FAIL | No dedicated step controller |
+| D08 | Simulation stepping | PASS (solver, Windows) | `PhysXSimulation` hold/step/speed verified by `stepping.gd`; dock controls present, debugger round trip NOT TESTED |
 | D09 | Advanced vehicle workflow | NOT TESTED | No acceptance fixture |
 | D10 | Ragdoll workflow | NOT TESTED | No skeletal validation |
 | D11 | Destruction | BLOCKED | No reviewed fracture integration |
