@@ -4,12 +4,15 @@
 #include <PxPhysicsAPI.h>
 #include <extensions/PxDefaultCpuDispatcher.h>
 #include <extensions/PxRigidBodyExt.h>
+#include <extensions/PxGearJoint.h>
+#include <extensions/PxRackAndPinionJoint.h>
 #include <extensions/PxSphericalJoint.h>
 #include <cooking/PxCooking.h>
 
 #include "../godot_physics_server_3d.h"
 #include "rebot_constraints.h"
 #include "physx_link_3d.h"
+#include "scene/3d/physics/joints/joint_3d.h"
 #include "core/debugger/engine_debugger.h"
 #include "core/config/project_settings.h"
 #include "core/os/os.h"
@@ -67,6 +70,7 @@ struct World final : PxSimulationEventCallback, PxSimulationFilterCallback {
 	PxScene *scene = nullptr;
 	HashMap<GodotBody3D *, PxRigidActor *> actors;
 	LocalVector<PxJoint *> joints;
+	HashMap<GodotJoint3D *, PxJoint *> native_joints; // Scene joints, for gear and rack drift correction.
 	HashMap<PxJoint *, ObjectID> links;
 	Array topology;
 	bool sampling = false;
@@ -381,6 +385,7 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 			PhysXLink3D *link;
 			GodotBody3D *a;
 			GodotBody3D *b;
+			GodotJoint3D *coupled[2] = {};
 		};
 		LocalVector<LinkPlan> links;
 		// This server runs on the main thread. Resolve scene paths here, never on SDK workers.
@@ -400,15 +405,41 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 			if (!a || !b || a->get_space() != space) {
 				continue;
 			}
-			if (b->get_space() != space || (a->get_mode() <= PS3DE::BODY_MODE_KINEMATIC && b->get_mode() <= PS3DE::BODY_MODE_KINEMATIC) || (!link->fixed && link->min_distance > link->max_distance)) {
+			if (b->get_space() != space || (a->get_mode() <= PS3DE::BODY_MODE_KINEMATIC && b->get_mode() <= PS3DE::BODY_MODE_KINEMATIC) || (link->mode == PhysXLink3D::MODE_DISTANCE && link->min_distance > link->max_distance)) {
 				WARN_PRINT_ONCE("PhysXLink3D inactive: check shared space, dynamic endpoint and distance interval.");
 				continue;
 			}
-			links.push_back({ link, a, b });
+			LinkPlan plan{ link, a, b };
+			const bool coupling = link->mode == PhysXLink3D::MODE_GEAR || link->mode == PhysXLink3D::MODE_RACK_AND_PINION;
+			if (coupling) {
+				// The SDK corrects drift from the scene joints' measured angle and travel. Each must
+				// be the matching native joint type and attach to one of the coupled bodies.
+				const NodePath *paths[2] = { &link->joint_a, &link->joint_b };
+				bool usable = link->ratio != 0 && Math::is_finite(link->ratio) && link->joint_a.is_empty() == link->joint_b.is_empty();
+				for (int side = 0; usable && side < 2; ++side) {
+					if (paths[side]->is_empty()) {
+						continue;
+					}
+					auto *node = Object::cast_to<Joint3D>(link->get_node_or_null(*paths[side]));
+					GodotJoint3D *native = node ? joint_owner.get_or_null(node->get_rid()) : nullptr;
+					const auto wanted = side == 1 && link->mode == PhysXLink3D::MODE_RACK_AND_PINION ? PS3DE::JOINT_TYPE_SLIDER : PS3DE::JOINT_TYPE_HINGE;
+					const GodotBody3D *endpoint = side == 0 ? a : b;
+					usable = native && native->get_type() == wanted && (native->get_body_ptr()[0] == endpoint || native->get_body_ptr()[1] == endpoint);
+					plan.coupled[side] = native;
+				}
+				if (!usable) {
+					WARN_PRINT_ONCE("PhysXLink3D inactive: gear and rack couplings need a nonzero ratio and either no joints or joint_a as the HingeJoint3D of body_a plus joint_b as the HingeJoint3D (gear) or SliderJoint3D (rack) of body_b.");
+					continue;
+				}
+			}
+			links.push_back(plan);
 			signature.push_back(link->get_instance_id());
 			signature.push_back(link->revision);
 			signature.push_back(a->get_self());
 			signature.push_back(b->get_self());
+			for (const GodotJoint3D *native : plan.coupled) {
+				signature.push_back(native ? native->get_self() : RID());
+			}
 		}
 		if (worlds.has(space)) {
 			if (worlds[space]->topology == signature) {
@@ -448,6 +479,7 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 			}
 			joint->setConstraintFlag(PxConstraintFlag::eCOLLISION_ENABLED, !plan.source->is_disabled_collisions_between_bodies());
 			world->joints.push_back(joint);
+			world->native_joints.insert(plan.source, joint);
 			if (trace) {
 				print_line(vformat("REBOT_JOINT type=%s", String(joint->getConcreteTypeName())));
 			}
@@ -457,8 +489,47 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 			auto *a = world->actors[plan.a];
 			auto *b = world->actors[plan.b];
 			PxJoint *joint = nullptr;
-			if (link->fixed) {
+			if (link->mode == PhysXLink3D::MODE_FIXED) {
 				joint = PxFixedJointCreate(*sdk, a, px(link->frame_a), b, px(link->frame_b));
+			} else if (link->mode == PhysXLink3D::MODE_GEAR || link->mode == PhysXLink3D::MODE_RACK_AND_PINION) {
+				// A hinge whose limits collapse becomes a PxFixedJoint; the SDK rejects it, so check first.
+				const PxJoint *coupled[2] = {};
+				for (int side = 0; side < 2; ++side) {
+					if (plan.coupled[side]) {
+						PxJoint **native = world->native_joints.getptr(plan.coupled[side]);
+						const PxType type = native ? (*native)->getConcreteType() : PxType(PxJointConcreteType::eFIXED);
+						const bool prismatic = side == 1 && link->mode == PhysXLink3D::MODE_RACK_AND_PINION;
+						if (type != PxJointConcreteType::eD6 && type != (prismatic ? PxJointConcreteType::ePRISMATIC : PxJointConcreteType::eREVOLUTE)) {
+							WARN_PRINT_ONCE("PhysXLink3D inactive: a coupled joint simulates as a fixed joint (collapsed limits) or is not in this space.");
+							native = nullptr;
+						}
+						coupled[side] = native ? *native : nullptr;
+					}
+				}
+				if (plan.coupled[0] && !(coupled[0] && coupled[1])) {
+					continue;
+				}
+				if (link->mode == PhysXLink3D::MODE_GEAR) {
+					auto *gear = PxGearJointCreate(*sdk, a, px(link->frame_a), b, px(link->frame_b));
+					if (gear) {
+						gear->setGearRatio(link->ratio);
+						if (coupled[0] && !gear->setHinges(coupled[0], coupled[1])) {
+							gear->release();
+							gear = nullptr;
+						}
+					}
+					joint = gear;
+				} else {
+					auto *rack = PxRackAndPinionJointCreate(*sdk, a, px(link->frame_a), b, px(link->frame_b));
+					if (rack) {
+						rack->setRatio(link->ratio);
+						if (coupled[0] && !rack->setJoints(coupled[0], coupled[1])) {
+							rack->release();
+							rack = nullptr;
+						}
+					}
+					joint = rack;
+				}
 			} else {
 				auto *distance = PxDistanceJointCreate(*sdk, a, px(link->frame_a), b, px(link->frame_b));
 				if (distance) {
@@ -479,7 +550,7 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 			}
 			joint->setConstraintFlag(PxConstraintFlag::eCOLLISION_ENABLED, link->collide_connected);
 			joint->setBreakForce(link->break_force > 0 ? link->break_force : PX_MAX_F32,
-					link->fixed && link->break_torque > 0 ? link->break_torque : PX_MAX_F32);
+					link->mode != PhysXLink3D::MODE_DISTANCE && link->break_torque > 0 ? link->break_torque : PX_MAX_F32);
 			world->joints.push_back(joint);
 			world->links.insert(joint, link->get_instance_id());
 			if (trace) {

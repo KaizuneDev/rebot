@@ -74,6 +74,19 @@ def exercise(editor, backend, fixture, hz=60):
             ):
                 raise RuntimeError("Missing native links, debugger samples or break events")
             return
+        if fixture.name == "gear_link.gd":
+            # Both couplings must be native SDK joints driven by a native revolute motor.
+            required = (
+                "REBOT_LINK type=PxGearJoint",
+                "REBOT_LINK type=PxRackAndPinionJoint",
+                "REBOT_JOINT type=PxPrismaticJoint",
+                "REBOT_GEAR omega_a=",
+                "REBOT_RACK omega=",
+                "REBOT_COUPLING_OK",
+            )
+            if not all(item in output for item in required) or output.count("REBOT_JOINT type=PxRevoluteJoint") < 3:
+                raise RuntimeError("Missing native gear or rack-and-pinion evidence")
+            return
         if fixture.name == "drive_roundtrip.gd":
             # The coincident colliders have connected-body collision disabled.
             if (
@@ -141,8 +154,8 @@ if __name__ == "__main__":
             Path(__file__).with_name("pair_filter.gd"),
         ):
             exercise(args.editor.resolve(strict=True), name, scene)
-    for fixture in ("parity_extended.gd", "space_recovery.gd", "drive_roundtrip.gd", "link_roundtrip.gd"):
+    for fixture in ("parity_extended.gd", "space_recovery.gd", "drive_roundtrip.gd", "link_roundtrip.gd", "gear_link.gd"):
         exercise(args.editor.resolve(), PX, Path(__file__).with_name(fixture))
     for rate in (30, 60, 120):
         exercise(args.editor.resolve(), PX, Path(__file__).with_name("ccd_stress.gd"), rate)
-    print("REBOT_PHYSX_OK backends=3 scenes=16")
+    print("REBOT_PHYSX_OK backends=3 scenes=17")
