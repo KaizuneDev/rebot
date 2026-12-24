@@ -48,7 +48,7 @@ def check(editor: Path, work: Path) -> None:
         if expect_failure:
             if result.returncode == 0 or marker not in result.stdout:
                 raise RuntimeError(f"Expected {marker} compiler error: {result.stdout}")
-            print(f"REBOT: compiler rejected invalid input with {marker}")
+            print(f"REBOT: expected rejection with {marker}")
             return
         print(result.stdout)
         result.check_returncode()
@@ -56,6 +56,17 @@ def check(editor: Path, work: Path) -> None:
             raise RuntimeError(f"Failed check: {marker}")
 
     run(str(editor), "--headless", "--editor", "--quit-after", "180", marker="REBOT: language checks passed")
+    shutil.copyfile(FIXTURES / "game_object.gd", project / "game_object.gd")
+    run(str(editor), "--headless", "--script", "res://game_object.gd", marker="REBOT_OBJECT_OK")
+    wrapper = FIXTURES.parents[3] / "misc/scripts/rebot_wrap_scene.gd"
+    args = (str(editor), "--headless", "--script", str(wrapper), "--", "res://legacy.tscn", "Migrated")
+    original = (project / "legacy.tscn").read_bytes()
+    run(*args, marker="REBOT_WRAP_OK")
+    wrapped = project / "Migrated/wrapper.tscn"
+    saved = wrapped.read_bytes()
+    run(*args, marker="REBOT_WRAP_REFUSED", expect_failure=True)
+    if saved != wrapped.read_bytes() or original != (project / "legacy.tscn").read_bytes():
+        raise RuntimeError("Migration overwrote an existing scene")
     csproj = project / "RebotCheck.csproj"
     if 'Sdk="Rebot.SDK/' not in csproj.read_text(encoding="utf-8"):
         raise RuntimeError("Editor generated a project with the wrong SDK family")

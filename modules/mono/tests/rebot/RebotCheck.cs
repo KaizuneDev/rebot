@@ -134,6 +134,31 @@ public partial class RebotCheck : Node
             slow.Free();
             Require(Trace.SequenceEqual(new[] { "Slow:disable", "Slow:destroy" }), "immediate destruction");
 
+            var host = new GameObject3D { Name = "Actor", Tag = "Probe", ObjectLayer = 8 };
+            AddChild(host);
+            var counter = new Counter();
+            Require(host.AddComponent(counter) && !host.AddComponent(counter), "duplicate component ownership");
+            Require(host.GetComponents().Count == 1 && host.GetComponent("Node") == counter, "managed lookup");
+            await Frames(3);
+            int beforePause = counter.Ticks;
+            Require(beforePause > 0, "managed component did not start");
+            host.Active = false;
+            await Frames(3);
+            Require(counter.Ticks == beforePause && counter.Enabled, "host disable must preserve local state");
+            host.Active = true;
+            await Frames(3);
+            Require(counter.Ticks > beforePause, "host resume");
+            host.SetComponentEnabled(counter, false);
+            int beforeDisable = counter.Ticks;
+            await Frames(2);
+            Require(!host.IsComponentEnabled(counter) && counter.Ticks == beforeDisable, "component pause");
+            host.SetComponentEnabled(counter, true);
+            Require(host.DetachComponent(counter) && counter.GetParent() == null, "managed detach");
+            Require(host.AddComponent(counter), "managed reattach");
+            host.Free();
+            Require(!GodotObject.IsInstanceValid(counter), "component lifetime");
+            GD.Print("REBOT: GameObject managed ownership and activation passed");
+
             await MeasureCallbacks();
             GD.Print("REBOT: lifecycle checks passed");
             GetTree().Quit();

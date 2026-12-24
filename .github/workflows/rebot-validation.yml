@@ -57,6 +57,8 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           python modules/mono/build_scripts/build_assemblies.py --godot-output-dir ./bin
       - run: dotnet test modules/mono/editor/Godot.NET.Sdk/Godot.SourceGenerators.Tests/Godot.SourceGenerators.Tests.csproj -c Release
+      - name: GameObject ownership, migration, Inspector and C# lifecycle
+        run: python modules/mono/tests/rebot/run.py bin/godot.windows.editor.x86_64.mono.console.exe
       - run: python tests/physics/physx/verify.py bin/godot.windows.editor.x86_64.mono.console.exe
       - run: python modules/mono/tests/rebot/verify_relay.py bin/godot.windows.editor.x86_64.mono.console.exe --physx --export-to bin/ci-player
       - name: Verify private packages
