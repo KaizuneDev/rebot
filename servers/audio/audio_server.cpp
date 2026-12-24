@@ -41,6 +41,7 @@
 #include "servers/audio/audio_driver.h"
 #include "servers/audio/audio_frame.h"
 #include "servers/audio/effects/audio_effect_compressor.h"
+#include "servers/audio/rebot_mix_kernel.h"
 
 #ifdef TOOLS_ENABLED
 #define MARK_EDITED set_edited(true);
@@ -50,77 +51,49 @@
 
 void AudioServer::_driver_process(int p_frames, int32_t *p_buffer) {
 	mix_count++;
-	int todo = p_frames;
 
 #ifdef DEBUG_ENABLED
-	uint64_t prof_ticks = OS::get_singleton()->get_ticks_usec();
+	const uint64_t prof_ticks = OS::get_singleton()->get_ticks_usec();
 #endif
 
 	if (channel_count != get_channel_count()) {
-		// Amount of channels changed due to a output_device change
-		// reinitialize the buses channels and buffers
+		// The output device changed its channel layout.
 		init_channels_and_buffers();
 	}
 
-	ERR_FAIL_COND_MSG(buses.is_empty() && todo, "AudioServer bus count is less than 1.");
-	while (todo) {
+	ERR_FAIL_COND_MSG(buses.is_empty() && p_frames, "AudioServer bus count is less than 1.");
+
+	bool audible = true;
+#ifdef DEBUG_ENABLED
+	audible = !debug_mute;
+#endif
+
+	// The driver chooses how many frames it wants. Mixing always advances by whole blocks,
+	// and a partly consumed block is kept for the next call.
+	int written = 0;
+	while (written < p_frames) {
 		if (to_mix == 0) {
 			_mix_step();
 		}
 
-		int to_copy = MIN(to_mix, todo);
+		const Bus *master = buses[0];
+		const int frames = MIN(to_mix, p_frames - written);
+		const int block_offset = buffer_size - to_mix;
+		const int pairs = master->channels.size();
+		const int stride = pairs * 2;
 
-		Bus *master = buses[0];
-
-		int from = buffer_size - to_mix;
-		int from_buf = p_frames - todo;
-
-		//master master, send to output
-		int cs = master->channels.size();
-
-		// Take away 1 from the stride, as we are manually incrementing by 1 for stereo.
-		uintptr_t stride_minus_one = (cs * 2) - 1;
-
-		for (int k = 0; k < cs; k++) {
-			// The destination start for data will be the same in all cases.
-			int32_t *dest = &p_buffer[from_buf * (cs * 2) + (k * 2)];
-
-#ifdef DEBUG_ENABLED
-			if (!debug_mute && master->channels[k].active) {
-#else
-			if (master->channels[k].active) {
-#endif // DEBUG_ENABLED
-				const AudioFrame *buf = master->channels[k].buffer.ptr();
-
-				for (int j = 0; j < to_copy; j++) {
-					float l = CLAMP(buf[from + j].left, -1.0, 1.0);
-					int32_t vl = l * ((1 << 20) - 1);
-					int32_t vl2 = (vl < 0 ? -1 : 1) * (Math::abs(vl) << 11);
-					*dest = vl2;
-					dest++;
-
-					float r = CLAMP(buf[from + j].right, -1.0, 1.0);
-					int32_t vr = r * ((1 << 20) - 1);
-					int32_t vr2 = (vr < 0 ? -1 : 1) * (Math::abs(vr) << 11);
-					*dest = vr2;
-					dest += stride_minus_one;
-				}
-
+		for (int pair = 0; pair < pairs; pair++) {
+			const Bus::Channel &channel = master->channels[pair];
+			int32_t *dest = &p_buffer[written * stride + pair * 2];
+			if (audible && channel.active) {
+				rebot::audio::write_pcm32(dest, channel.buffer.ptr() + block_offset, frames, stride);
 			} else {
-				// Bizarrely, profiling indicates that detecting the common case of cs == 1,
-				// k == 0, and using memset is SLOWER than setting them individually.
-				// Perhaps it gets optimized to a faster instruction than memset.
-				for (int j = 0; j < to_copy; j++) {
-					*dest = 0;
-					dest++;
-					*dest = 0;
-					dest += stride_minus_one;
-				}
+				rebot::audio::write_silence(dest, frames, stride);
 			}
 		}
 
-		todo -= to_copy;
-		to_mix -= to_copy;
+		written += frames;
+		to_mix -= frames;
 	}
 
 #ifdef DEBUG_ENABLED
@@ -129,366 +102,248 @@ void AudioServer::_driver_process(int p_frames, int32_t *p_buffer) {
 }
 
 void AudioServer::_mix_step() {
-	bool solo_mode = false;
+	const bool solo_mode = _resolve_solo_chain();
 
-	for (int i = 0; i < buses.size(); i++) {
-		Bus *bus = buses[i];
-		bus->index_cache = i; //might be moved around by editor, so..
-		for (int k = 0; k < bus->channels.size(); k++) {
-			bus->channels.write[k].used = false;
-		}
-
-		if (bus->solo) {
-			//solo chain
-			solo_mode = true;
-			bus->soloed = true;
-			do {
-				if (bus != buses[0]) {
-					//everything has a send save for master bus
-					if (!bus_map.has(bus->send)) {
-						bus = buses[0]; //send to master
-					} else {
-						int prev_index_cache = bus->index_cache;
-						bus = bus_map[bus->send];
-						if (prev_index_cache >= bus->index_cache) { //invalid, send to master
-							bus = buses[0];
-						}
-					}
-
-					bus->soloed = true;
-				} else {
-					bus = nullptr;
-				}
-
-			} while (bus);
-		} else {
-			bus->soloed = false;
-		}
-	}
-	// This is legacy code from 3.x that allows video players and other audio sources that do not implement AudioStreamPlayback to output audio.
+	// Sources that do not implement AudioStreamPlayback, such as video players.
 	for (CallbackItem *ci : mix_callback_list) {
 		ci->callback(ci->userdata);
 	}
 
-	// Main mixing loop for audio streams.
-	// The basic idea here is to copy the samples returned by the AudioStreamPlayback's mix function into the audio buffers,
-	//  while always maintaining a lookahead buffer of size AuSC::LOOKAHEAD_BUFFER_SIZE to allow fade-outs for sudden stoppages.
 	for (AudioStreamPlaybackListNode *playback : playback_list) {
-		// Paused streams are no-ops. Don't even mix audio from the stream playback.
-		if (playback->state.load() == AudioStreamPlaybackListNode::PAUSED) {
-			continue;
-		}
-
-		if (playback->stream_playback->get_is_sample()) {
-			continue;
-		}
-
-		// If `fading_out` is true, we're in the process of fading out the stream playback.
-		// TODO: Currently this sets the volume of the stream to 0 which creates a linear interpolation between its previous volume and silence.
-		//  A more punchy option for fading out could be to just use the lookahead buffer.
-		bool fading_out = playback->state.load() == AudioStreamPlaybackListNode::FADE_OUT_TO_DELETION || playback->state.load() == AudioStreamPlaybackListNode::FADE_OUT_TO_PAUSE;
-
-		AudioFrame *buf = mix_buffer.ptrw();
-
-		// Copy the old contents of the lookahead buffer into the beginning of the mix buffer.
-		for (int i = 0; i < AuSC::LOOKAHEAD_BUFFER_SIZE; i++) {
-			buf[i] = playback->lookahead[i];
-		}
-
-		// Mix the audio stream.
-		unsigned int mixed_frames = playback->stream_playback->mix(&buf[AuSC::LOOKAHEAD_BUFFER_SIZE], playback->pitch_scale.get(), buffer_size);
-
-		if (tag_used_audio_streams && playback->stream_playback->is_playing()) {
-			playback->stream_playback->tag_used_streams();
-		}
-
-		// Check to see if the stream has run out of samples.
-		if (mixed_frames != buffer_size) {
-			// We know we have at least the size of our lookahead buffer for fade-out purposes.
-
-			float fadeout_base = 0.94;
-			float fadeout_coefficient = 1;
-			static_assert(AuSC::LOOKAHEAD_BUFFER_SIZE == 64, "Update fadeout_base and comment here if you change AuSC::LOOKAHEAD_BUFFER_SIZE.");
-			// 0.94 ^ 64 = 0.01906. There might still be a pop but it'll be way better than if we didn't do this.
-			for (unsigned int idx = mixed_frames; idx < buffer_size; idx++) {
-				fadeout_coefficient *= fadeout_base;
-				buf[idx] *= fadeout_coefficient;
-			}
-			AudioStreamPlaybackListNode::PlaybackState new_state;
-			new_state = AudioStreamPlaybackListNode::AWAITING_DELETION;
-			playback->state.store(new_state);
-		} else {
-			// Move the last little bit of what we just mixed into our lookahead buffer for the next call to _mix_step.
-			for (int i = 0; i < AuSC::LOOKAHEAD_BUFFER_SIZE; i++) {
-				playback->lookahead[i] = buf[buffer_size + i];
-			}
-		}
-
-		// Get the bus details for this playback. This contains information about which buses the playback is assigned to and the volume of the playback on each bus.
-		AudioStreamPlaybackBusDetails *bus_details_ptr = playback->bus_details.load();
-		ERR_FAIL_NULL(bus_details_ptr);
-		// Make a copy of the bus details so we can modify it without worrying about other threads.
-		AudioStreamPlaybackBusDetails bus_details = *bus_details_ptr;
-
-		// Mix to any active buses.
-		for (int idx = 0; idx < AuSC::MAX_BUSES_PER_PLAYBACK; idx++) {
-			if (!bus_details.bus_active[idx]) {
-				continue;
-			}
-			// This is the AudioServer-internal index of the bus we're mixing to in this step of the loop. Not to be confused with `idx` which is an index into `AudioStreamPlaybackBusDetails` member var arrays.
-			int bus_idx = thread_find_bus_index(bus_details.bus[idx]);
-
-			// It's important to know whether or not this bus was active in the previous mix step of this stream. If it was, we need to perform volume interpolation to avoid pops.
-			int prev_bus_idx = -1;
-			for (int search_idx = 0; search_idx < AuSC::MAX_BUSES_PER_PLAYBACK; search_idx++) {
-				if (!playback->prev_bus_details->bus_active[search_idx]) {
-					continue;
-				}
-				// If the StringNames of the buses match, we've found the previous bus index. This indicates that this playback mixed to `prev_bus_details->bus[prev_bus_index]` in the previous mix step, which gives us a way to look up the playback's previous volume.
-				if (playback->prev_bus_details->bus[search_idx].hash() == bus_details.bus[idx].hash()) {
-					prev_bus_idx = search_idx;
-					break;
-				}
-			}
-
-			// It's now time to mix to the bus. We do this by going through each channel of the bus and mixing to it.
-			//  The channels correspond to output channels of the audio device, e.g. stereo or 5.1. To reduce needless nesting, this is done with a helper method named `_mix_step_for_channel`.
-			for (int channel_idx = 0; channel_idx < channel_count; channel_idx++) {
-				AudioFrame *channel_buf = thread_get_channel_mix_buffer(bus_idx, channel_idx);
-				// TODO: This `fading_out` check could be replaced with with an exponential fadeout of the samples from the lookahead buffer for more punchy results.
-				if (fading_out) {
-					bus_details.volume[idx][channel_idx] = AudioFrame(0, 0);
-				}
-				AudioFrame channel_vol = bus_details.volume[idx][channel_idx];
-
-				// If this bus was not active in the previous mix step, we want to start playback at the full volume to avoid crushing transients.
-				AudioFrame prev_channel_vol = channel_vol;
-				// If this bus was active in the previous mix step, we need to interpolate between the previous volume and the current volume to avoid pops. Set `prev_channel_volume` accordingly.
-				if (prev_bus_idx != -1) {
-					prev_channel_vol = playback->prev_bus_details->volume[prev_bus_idx][channel_idx];
-				}
-				_mix_step_for_channel(channel_buf, buf, prev_channel_vol, channel_vol, playback->attenuation_filter_cutoff_hz.get(), playback->highshelf_gain.get(), &playback->filter_process[channel_idx * 2], &playback->filter_process[channel_idx * 2 + 1]);
-			}
-		}
-
-		// Now go through and fade-out any buses that were being played to previously that we missed by going through current data.
-		for (int idx = 0; idx < AuSC::MAX_BUSES_PER_PLAYBACK; idx++) {
-			if (!playback->prev_bus_details->bus_active[idx]) {
-				continue;
-			}
-			int bus_idx = thread_find_bus_index(playback->prev_bus_details->bus[idx]);
-
-			int current_bus_idx = -1;
-			for (int search_idx = 0; search_idx < AuSC::MAX_BUSES_PER_PLAYBACK; search_idx++) {
-				if (bus_details.bus[search_idx] == playback->prev_bus_details->bus[idx]) {
-					current_bus_idx = search_idx;
-				}
-			}
-			if (current_bus_idx != -1) {
-				// If we found a corresponding bus in the current bus assignments, we've already mixed to this bus.
-				continue;
-			}
-
-			for (int channel_idx = 0; channel_idx < channel_count; channel_idx++) {
-				AudioFrame *channel_buf = thread_get_channel_mix_buffer(bus_idx, channel_idx);
-				AudioFrame prev_channel_vol = playback->prev_bus_details->volume[idx][channel_idx];
-				// Fade out to silence. This could be replaced with an exponential fadeout of the samples from the lookahead buffer for more punchy results.
-				_mix_step_for_channel(channel_buf, buf, prev_channel_vol, AudioFrame(0, 0), playback->attenuation_filter_cutoff_hz.get(), playback->highshelf_gain.get(), &playback->filter_process[channel_idx * 2], &playback->filter_process[channel_idx * 2 + 1]);
-			}
-		}
-
-		// Copy the bus details we mixed with to the previous bus details to maintain volume ramps.
-		for (int i = 0; i < AuSC::MAX_BUSES_PER_PLAYBACK; i++) {
-			playback->prev_bus_details->bus_active[i] = bus_details.bus_active[i];
-		}
-		for (int i = 0; i < AuSC::MAX_BUSES_PER_PLAYBACK; i++) {
-			playback->prev_bus_details->bus[i] = bus_details.bus[i];
-		}
-		for (int i = 0; i < AuSC::MAX_BUSES_PER_PLAYBACK; i++) {
-			for (int j = 0; j < AuSC::MAX_CHANNELS_PER_BUS; j++) {
-				playback->prev_bus_details->volume[i][j] = bus_details.volume[i][j];
-			}
-		}
-
-		switch (playback->state.load()) {
-			case AudioStreamPlaybackListNode::AWAITING_DELETION:
-			case AudioStreamPlaybackListNode::FADE_OUT_TO_DELETION:
-				// Remove the playback from the list.
-				_delete_stream_playback_list_node(playback);
-				break;
-			case AudioStreamPlaybackListNode::FADE_OUT_TO_PAUSE: {
-				// Pause the stream.
-				playback->state.store(AudioStreamPlaybackListNode::PAUSED);
-			} break;
-			case AudioStreamPlaybackListNode::PLAYING:
-			case AudioStreamPlaybackListNode::PAUSED:
-				// No-op!
-				break;
-		}
+		_mix_playback(playback);
 	}
 
-	// Now that all of the buses have their audio sources mixed into them, we can process the effects and bus sends.
+	// A bus can only send to a lower index, so walking backwards visits every sender first.
 	for (int i = buses.size() - 1; i >= 0; i--) {
-		Bus *bus = buses[i];
-
-		for (int k = 0; k < bus->channels.size(); k++) {
-			if (bus->channels[k].active && !bus->channels[k].used) {
-				// Buffer was not used, but it's still active, so it must be cleaned.
-				AudioFrame *buf = bus->channels.write[k].buffer.ptrw();
-
-				for (uint32_t j = 0; j < buffer_size; j++) {
-					buf[j] = AudioFrame(0, 0);
-				}
-			}
-		}
-
-		// Process effects.
-		if (!bus->bypass) {
-			for (int j = 0; j < bus->effects.size(); j++) {
-				if (!bus->effects[j].enabled) {
-					continue;
-				}
-
-#ifdef DEBUG_ENABLED
-				uint64_t ticks = OS::get_singleton()->get_ticks_usec();
-#endif
-
-				for (int k = 0; k < bus->channels.size(); k++) {
-					if (!(bus->channels[k].active || bus->channels[k].effect_instances[j]->process_silence())) {
-						continue;
-					}
-					bus->channels.write[k].effect_instances.write[j]->process(bus->channels[k].buffer.ptr(), temp_buffer.write[k].ptrw(), buffer_size);
-				}
-
-				// Swap buffers, so internal buffer always has the right data.
-				for (int k = 0; k < bus->channels.size(); k++) {
-					if (!(buses[i]->channels[k].active || bus->channels[k].effect_instances[j]->process_silence())) {
-						continue;
-					}
-					SWAP(bus->channels.write[k].buffer, temp_buffer.write[k]);
-				}
-
-#ifdef DEBUG_ENABLED
-				bus->effects.write[j].prof_time += OS::get_singleton()->get_ticks_usec() - ticks;
-#endif
-			}
-		}
-
-		// Process send.
-
-		Bus *send = nullptr;
-
-		if (i > 0) {
-			// Everything has a send except for the master bus.
-			if (!bus_map.has(bus->send)) {
-				send = buses[0];
-			} else {
-				send = bus_map[bus->send];
-				if (send->index_cache >= bus->index_cache) { // Invalid, send to master.
-					send = buses[0];
-				}
-			}
-		}
-
-		for (int k = 0; k < bus->channels.size(); k++) {
-			if (!bus->channels[k].active) {
-				bus->channels.write[k].peak_volume = AudioFrame(AuSC::AUDIO_MIN_PEAK_DB, AuSC::AUDIO_MIN_PEAK_DB);
-				continue;
-			}
-
-			AudioFrame *buf = bus->channels.write[k].buffer.ptrw();
-
-			AudioFrame peak = AudioFrame(0, 0);
-
-			float volume = Math::db_to_linear(bus->volume_db);
-
-			if (solo_mode) {
-				if (!bus->soloed) {
-					volume = 0.0;
-				}
-			} else {
-				if (bus->mute) {
-					volume = 0.0;
-				}
-			}
-
-			// Apply volume and compute peak.
-			for (uint32_t j = 0; j < buffer_size; j++) {
-				buf[j] *= volume;
-
-				float l = Math::abs(buf[j].left);
-				if (l > peak.left) {
-					peak.left = l;
-				}
-				float r = Math::abs(buf[j].right);
-				if (r > peak.right) {
-					peak.right = r;
-				}
-			}
-
-			bus->channels.write[k].peak_volume = AudioFrame(Math::linear_to_db(peak.left + AuSC::AUDIO_PEAK_OFFSET), Math::linear_to_db(peak.right + AuSC::AUDIO_PEAK_OFFSET));
-
-			if (!bus->channels[k].used) {
-				// See if any audio is contained, because channel was not used.
-
-				if (MAX(peak.right, peak.left) > Math::db_to_linear(channel_disable_threshold_db)) {
-					bus->channels.write[k].last_mix_with_audio = mix_frames;
-				} else if (mix_frames - bus->channels[k].last_mix_with_audio > channel_disable_frames) {
-					bus->channels.write[k].active = false;
-					continue; //went inactive, don't mix.
-				}
-			}
-
-			if (send) {
-				// If not master bus, send.
-				AudioFrame *target_buf = thread_get_channel_mix_buffer(send->index_cache, k);
-
-				for (uint32_t j = 0; j < buffer_size; j++) {
-					target_buf[j] += buf[j];
-				}
-			}
-		}
+		_mix_bus(buses[i], solo_mode);
 	}
 
 	mix_frames += buffer_size;
 	to_mix = buffer_size;
 }
 
-void AudioServer::_mix_step_for_channel(AudioFrame *p_out_buf, AudioFrame *p_source_buf, AudioFrame p_vol_start, AudioFrame p_vol_final, float p_attenuation_filter_cutoff_hz, float p_highshelf_gain, AudioFilterSW::Processor *p_processor_l, AudioFilterSW::Processor *p_processor_r) {
-	// TODO: In the future it could be nice to replace all of these hardcoded effects with something a bit cleaner and more flexible, but for now this is what we do to support 3D audio players.
-	if (p_highshelf_gain != 0) {
-		AudioFilterSW filter;
-		filter.set_mode(AudioFilterSW::HIGHSHELF);
-		filter.set_sampling_rate(AudioServer::get_singleton()->get_mix_rate());
-		filter.set_cutoff(p_attenuation_filter_cutoff_hz);
-		filter.set_resonance(1);
-		filter.set_stages(1);
-		filter.set_gain(p_highshelf_gain);
+AudioServer::Bus *AudioServer::_get_send_target(const Bus *p_bus) const {
+	if (p_bus == buses[0]) {
+		return nullptr;
+	}
+	Bus *const *target = bus_map.getptr(p_bus->send);
+	// Unknown names and sends that would form a loop fall back to the master bus.
+	return target && (*target)->index_cache < p_bus->index_cache ? *target : buses[0];
+}
 
-		ERR_FAIL_NULL(p_processor_l);
-		ERR_FAIL_NULL(p_processor_r);
+bool AudioServer::_resolve_solo_chain() {
+	for (int i = 0; i < buses.size(); i++) {
+		Bus *bus = buses[i];
+		bus->index_cache = i; // The editor can move buses between blocks.
+		bus->soloed = false;
+		for (int pair = 0; pair < bus->channels.size(); pair++) {
+			bus->channels.write[pair].used = false;
+		}
+	}
 
-		bool is_just_started = p_vol_start.left == 0 && p_vol_start.right == 0;
-		p_processor_l->set_filter(&filter, /* clear_history= */ is_just_started);
-		p_processor_l->update_coeffs(buffer_size);
-		p_processor_r->set_filter(&filter, /* clear_history= */ is_just_started);
-		p_processor_r->update_coeffs(buffer_size);
+	bool solo_mode = false;
+	for (Bus *bus : buses) {
+		if (!bus->solo) {
+			continue;
+		}
+		solo_mode = true;
+		// Everything between a soloed bus and the output has to stay audible.
+		for (Bus *link = bus; link; link = _get_send_target(link)) {
+			link->soloed = true;
+		}
+	}
+	return solo_mode;
+}
 
-		for (unsigned int frame_idx = 0; frame_idx < buffer_size; frame_idx++) {
-			// TODO: Make lerp speed buffer-size-invariant if buffer_size ever becomes a project setting to avoid very small buffer sizes causing pops due to too-fast lerps.
-			float lerp_param = (float)frame_idx / buffer_size;
-			AudioFrame vol = p_vol_final * lerp_param + (1 - lerp_param) * p_vol_start;
-			AudioFrame mixed = vol * p_source_buf[frame_idx];
-			p_processor_l->process_one_interp(mixed.left);
-			p_processor_r->process_one_interp(mixed.right);
-			p_out_buf[frame_idx] += mixed;
+const AudioFrame *AudioServer::_filter_playback(AudioStreamPlaybackListNode *p_playback, const AudioFrame *p_source) {
+	const float gain = p_playback->highshelf_gain.get();
+	if (gain == 0) {
+		p_playback->filter_running = false;
+		return p_source;
+	}
+
+	AudioFilterSW filter;
+	filter.set_mode(AudioFilterSW::HIGHSHELF);
+	filter.set_sampling_rate(get_mix_rate());
+	filter.set_cutoff(p_playback->attenuation_filter_cutoff_hz.get());
+	filter.set_resonance(1);
+	filter.set_stages(1);
+	filter.set_gain(gain);
+
+	const bool starting = !p_playback->filter_running;
+	p_playback->filter_running = true;
+
+	for (AudioFilterSW::Processor &processor : p_playback->filter_process) {
+		processor.set_filter(&filter, starting);
+		if (starting) {
+			// Begin at the requested response instead of fading in from zero coefficients.
+			processor.update_coeffs();
+		}
+		processor.update_coeffs(buffer_size);
+	}
+
+	AudioFrame *filtered = filter_buffer.ptrw();
+	for (uint32_t i = 0; i < buffer_size; i++) {
+		filtered[i] = p_source[i];
+		p_playback->filter_process[0].process_one_interp(filtered[i].left);
+		p_playback->filter_process[1].process_one_interp(filtered[i].right);
+	}
+
+	for (AudioFilterSW::Processor &processor : p_playback->filter_process) {
+		processor.set_filter(nullptr, false); // `filter` is about to go out of scope.
+	}
+	return filtered;
+}
+
+void AudioServer::_mix_playback(AudioStreamPlaybackListNode *p_playback) {
+	if (p_playback->state.load() == AudioStreamPlaybackListNode::PAUSED || p_playback->stream_playback->get_is_sample()) {
+		return;
+	}
+
+	const AudioStreamPlaybackBusDetails *shared_details = p_playback->bus_details.load();
+	ERR_FAIL_NULL(shared_details);
+	// Copy, because the main thread can replace the shared details at any time.
+	AudioStreamPlaybackBusDetails details = *shared_details;
+	AudioStreamPlaybackBusDetails &previous = *p_playback->prev_bus_details;
+
+	const AudioStreamPlaybackListNode::PlaybackState state = p_playback->state.load();
+	if (state == AudioStreamPlaybackListNode::FADE_OUT_TO_DELETION || state == AudioStreamPlaybackListNode::FADE_OUT_TO_PAUSE) {
+		details.silence();
+	}
+
+	// Output runs `LOOKAHEAD_BUFFER_SIZE` frames behind the stream. The frames held back
+	// are what makes a fade-out possible when a stream ends without warning.
+	AudioFrame *source = mix_buffer.ptrw();
+	memcpy(source, p_playback->lookahead, sizeof(p_playback->lookahead));
+	const uint32_t mixed_frames = p_playback->stream_playback->mix(&source[AuSC::LOOKAHEAD_BUFFER_SIZE], p_playback->pitch_scale.get(), buffer_size);
+
+	if (tag_used_audio_streams && p_playback->stream_playback->is_playing()) {
+		p_playback->stream_playback->tag_used_streams();
+	}
+
+	if (mixed_frames != buffer_size) {
+		rebot::audio::fade_out_tail(source, mixed_frames, buffer_size);
+		p_playback->state.store(AudioStreamPlaybackListNode::AWAITING_DELETION);
+	} else {
+		memcpy(p_playback->lookahead, &source[buffer_size], sizeof(p_playback->lookahead));
+	}
+
+	// Every bus and speaker pair receives the same signal, so it is filtered exactly once.
+	const AudioFrame *signal = _filter_playback(p_playback, source);
+
+	for (int slot = 0; slot < AuSC::MAX_BUSES_PER_PLAYBACK; slot++) {
+		if (!details.bus_active[slot]) {
+			continue;
+		}
+		const int previous_slot = previous.find_bus(details.bus[slot]);
+		const int bus = thread_find_bus_index(details.bus[slot]);
+		for (int pair = 0; pair < channel_count; pair++) {
+			// Ramp from the last volume. A new bus starts at full volume to keep transients.
+			const AudioFrame &to = details.volume[slot][pair];
+			const AudioFrame &from = previous_slot == -1 ? to : previous.volume[previous_slot][pair];
+			rebot::audio::mix_add_ramped(thread_get_channel_mix_buffer(bus, pair), signal, from, to, buffer_size);
+		}
+	}
+
+	// Fade out of the buses this playback has just been removed from.
+	for (int slot = 0; slot < AuSC::MAX_BUSES_PER_PLAYBACK; slot++) {
+		if (!previous.bus_active[slot] || details.find_bus(previous.bus[slot]) != -1) {
+			continue;
+		}
+		const int bus = thread_find_bus_index(previous.bus[slot]);
+		for (int pair = 0; pair < channel_count; pair++) {
+			rebot::audio::mix_add_ramped(thread_get_channel_mix_buffer(bus, pair), signal, previous.volume[slot][pair], AudioFrame(), buffer_size);
+		}
+	}
+
+	previous = details;
+
+	switch (p_playback->state.load()) {
+		case AudioStreamPlaybackListNode::AWAITING_DELETION:
+		case AudioStreamPlaybackListNode::FADE_OUT_TO_DELETION:
+			_delete_stream_playback_list_node(p_playback);
+			break;
+		case AudioStreamPlaybackListNode::FADE_OUT_TO_PAUSE:
+			p_playback->state.store(AudioStreamPlaybackListNode::PAUSED);
+			break;
+		case AudioStreamPlaybackListNode::PLAYING:
+		case AudioStreamPlaybackListNode::PAUSED:
+			break;
+	}
+}
+
+void AudioServer::_process_bus_effects(Bus *p_bus) {
+	for (int i = 0; i < p_bus->effects.size(); i++) {
+		if (!p_bus->effects[i].enabled) {
+			continue;
 		}
 
-	} else {
-		for (unsigned int frame_idx = 0; frame_idx < buffer_size; frame_idx++) {
-			// TODO: Make lerp speed buffer-size-invariant if buffer_size ever becomes a project setting to avoid very small buffer sizes causing pops due to too-fast lerps.
-			float lerp_param = (float)frame_idx / buffer_size;
-			p_out_buf[frame_idx] += (p_vol_final * lerp_param + (1 - lerp_param) * p_vol_start) * p_source_buf[frame_idx];
+#ifdef DEBUG_ENABLED
+		const uint64_t ticks = OS::get_singleton()->get_ticks_usec();
+#endif
+
+		for (int pair = 0; pair < p_bus->channels.size(); pair++) {
+			Bus::Channel &channel = p_bus->channels.write[pair];
+			AudioEffectInstance *instance = channel.effect_instances[i].ptr();
+			if (!channel.active && !instance->process_silence()) {
+				continue;
+			}
+			instance->process(channel.buffer.ptr(), temp_buffer.write[pair].ptrw(), buffer_size);
+			SWAP(channel.buffer, temp_buffer.write[pair]);
+		}
+
+#ifdef DEBUG_ENABLED
+		p_bus->effects.write[i].prof_time += OS::get_singleton()->get_ticks_usec() - ticks;
+#endif
+	}
+}
+
+void AudioServer::_mix_bus(Bus *p_bus, bool p_solo_mode) {
+	for (int pair = 0; pair < p_bus->channels.size(); pair++) {
+		Bus::Channel &channel = p_bus->channels.write[pair];
+		if (channel.active && !channel.used) {
+			// Nothing was mixed here in this block, but effects may still have a tail.
+			rebot::audio::clear(channel.buffer.ptrw(), buffer_size);
+		}
+	}
+
+	if (!p_bus->bypass) {
+		_process_bus_effects(p_bus);
+	}
+
+	// Volume, mute and solo share one gain. It ramps over the block, because changing it
+	// in a single step is audible as a click.
+	const bool silenced = p_solo_mode ? !p_bus->soloed : p_bus->mute;
+	const float gain = silenced ? 0.0f : Math::db_to_linear(p_bus->volume_db);
+	const float previous_gain = p_bus->gain_ready ? p_bus->mixed_gain : gain;
+	p_bus->mixed_gain = gain;
+	p_bus->gain_ready = true;
+
+	const Bus *target = _get_send_target(p_bus);
+	const float disable_threshold = Math::db_to_linear(channel_disable_threshold_db);
+
+	for (int pair = 0; pair < p_bus->channels.size(); pair++) {
+		Bus::Channel &channel = p_bus->channels.write[pair];
+		if (!channel.active) {
+			channel.peak_volume = AudioFrame(AuSC::AUDIO_MIN_PEAK_DB, AuSC::AUDIO_MIN_PEAK_DB);
+			continue;
+		}
+
+		const AudioFrame peak = rebot::audio::apply_gain_ramped(channel.buffer.ptrw(), previous_gain, gain, buffer_size);
+		channel.peak_volume = AudioFrame(Math::linear_to_db(peak.left + AuSC::AUDIO_PEAK_OFFSET), Math::linear_to_db(peak.right + AuSC::AUDIO_PEAK_OFFSET));
+
+		if (!channel.used) {
+			// Only an effect tail is left. Switch the channel off once it has died away.
+			if (MAX(peak.left, peak.right) > disable_threshold) {
+				channel.last_mix_with_audio = mix_frames;
+			} else if (mix_frames - channel.last_mix_with_audio > channel_disable_frames) {
+				channel.active = false;
+				continue;
+			}
+		}
+
+		if (target) {
+			rebot::audio::mix_add(thread_get_channel_mix_buffer(target->index_cache, pair), channel.buffer.ptr(), buffer_size);
 		}
 	}
 }
@@ -717,6 +572,7 @@ void AudioServer::add_bus(int p_at_pos) {
 	bus->bypass = false;
 	bus->volume_db = 0;
 
+	lock();
 	bus_map[attempt] = bus;
 
 	if (p_at_pos == -1) {
@@ -725,6 +581,7 @@ void AudioServer::add_bus(int p_at_pos) {
 	} else {
 		buses.insert(p_at_pos, bus);
 	}
+	unlock();
 
 	AudioDriver::get_singleton()->add_sample_bus(p_at_pos);
 
@@ -741,6 +598,7 @@ void AudioServer::move_bus(int p_bus, int p_to_pos) {
 		return;
 	}
 
+	lock();
 	Bus *bus = buses[p_bus];
 	buses.remove_at(p_bus);
 
@@ -751,6 +609,7 @@ void AudioServer::move_bus(int p_bus, int p_to_pos) {
 	} else {
 		buses.insert(p_to_pos - 1, bus);
 	}
+	unlock();
 
 	AudioDriver::get_singleton()->move_sample_bus(p_bus, p_to_pos);
 
@@ -852,7 +711,9 @@ void AudioServer::set_bus_send(int p_bus, const StringName &p_send) {
 
 	MARK_EDITED
 
+	lock();
 	buses[p_bus]->send = p_send;
+	unlock();
 
 	AudioDriver::get_singleton()->set_sample_bus_send(p_bus, p_send);
 }
@@ -1052,6 +913,7 @@ void AudioServer::start_playback_stream(Ref<AudioStreamPlayback> p_playback, con
 
 void AudioServer::start_playback_stream(Ref<AudioStreamPlayback> p_playback, const HashMap<StringName, Vector<AudioFrame>> &p_bus_volumes, float p_start_time, float p_pitch_scale, float p_highshelf_gain, float p_attenuation_cutoff_hz, bool p_paused) {
 	ERR_FAIL_COND(p_playback.is_null());
+	ERR_FAIL_COND(p_bus_volumes.size() > AuSC::MAX_BUSES_PER_PLAYBACK);
 
 	AudioStreamPlaybackListNode *playback_node = new AudioStreamPlaybackListNode();
 	playback_node->stream_playback = p_playback;
@@ -1317,6 +1179,7 @@ void AudioServer::init_channels_and_buffers() {
 	channel_count = get_channel_count();
 	temp_buffer.resize(channel_count);
 	mix_buffer.resize(buffer_size + AuSC::LOOKAHEAD_BUFFER_SIZE);
+	filter_buffer.resize(buffer_size);
 
 	for (int i = 0; i < temp_buffer.size(); i++) {
 		temp_buffer.write[i].resize(buffer_size);
@@ -1334,7 +1197,7 @@ void AudioServer::init_channels_and_buffers() {
 void AudioServer::init() {
 	channel_disable_threshold_db = GLOBAL_DEF_RST(PropertyInfo(Variant::FLOAT, "audio/buses/channel_disable_threshold_db", PROPERTY_HINT_RANGE, "-80,0,0.1,suffix:dB"), -60.0);
 	channel_disable_frames = float(GLOBAL_DEF_RST(PropertyInfo(Variant::FLOAT, "audio/buses/channel_disable_time", PROPERTY_HINT_RANGE, "0,5,0.01,or_greater"), 2.0)) * get_mix_rate();
-	// TODO: Buffer size is hardcoded for now. This would be really nice to have as a project setting because currently it limits audio latency to an absolute minimum of 11ms with default mix rate, but there's some additional work required to make that happen. See TODOs in `_mix_step_for_channel`.
+	// TODO: Buffer size is hardcoded for now. This would be really nice to have as a project setting because currently it limits audio latency to an absolute minimum of 11ms with default mix rate, but there's some additional work required to make that happen. Volume ramps in `rebot_mix_kernel.h` last one block, so a much smaller block would make them audible.
 	// When this becomes a project setting, it should be specified in milliseconds rather than raw sample count, because 512 samples at 192khz is shorter than it is at 48khz, for example.
 	buffer_size = 512;
 

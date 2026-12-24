@@ -115,12 +115,33 @@ private:
 		float volume_db = 0.0f;
 		StringName send;
 		int index_cache = 0;
+
+		// Audio thread only. The gain reached by the last block, where the next ramp starts.
+		float mixed_gain = 0.0f;
+		bool gain_ready = false;
 	};
 
 	struct AudioStreamPlaybackBusDetails {
 		bool bus_active[AuSC::MAX_BUSES_PER_PLAYBACK] = {};
 		StringName bus[AuSC::MAX_BUSES_PER_PLAYBACK];
 		AudioFrame volume[AuSC::MAX_BUSES_PER_PLAYBACK][AuSC::MAX_CHANNELS_PER_BUS];
+
+		int find_bus(const StringName &p_name) const {
+			for (int slot = 0; slot < AuSC::MAX_BUSES_PER_PLAYBACK; slot++) {
+				if (bus_active[slot] && bus[slot] == p_name) {
+					return slot;
+				}
+			}
+			return -1;
+		}
+
+		void silence() {
+			for (AudioFrame(&bus_volume)[AuSC::MAX_CHANNELS_PER_BUS] : volume) {
+				for (AudioFrame &pair_volume : bus_volume) {
+					pair_volume = AudioFrame();
+				}
+			}
+		}
 	};
 
 	struct AudioStreamPlaybackListNode {
@@ -144,7 +165,8 @@ private:
 		SafeNumeric<float> pitch_scale;
 		SafeNumeric<float> highshelf_gain;
 		SafeNumeric<float> attenuation_filter_cutoff_hz; // This isn't used unless highshelf_gain is nonzero.
-		AudioFilterSW::Processor filter_process[8];
+		AudioFilterSW::Processor filter_process[2]; // Left and right. Audio thread only.
+		bool filter_running = false; // Audio thread only.
 		// Updating this ref after the list node is created breaks consistency guarantees, don't do it!
 		Ref<AudioStreamPlayback> stream_playback;
 		// Playback state determines the fate of a particular AudioStreamListNode during the mix step. Must be atomically replaced.
@@ -175,6 +197,7 @@ private:
 
 	Vector<Vector<AudioFrame>> temp_buffer; //temp_buffer for each level
 	Vector<AudioFrame> mix_buffer;
+	Vector<AudioFrame> filter_buffer;
 	Vector<Bus *> buses;
 	HashMap<StringName, Bus *> bus_map;
 
@@ -185,7 +208,12 @@ private:
 	void init_channels_and_buffers();
 
 	void _mix_step();
-	void _mix_step_for_channel(AudioFrame *p_out_buf, AudioFrame *p_source_buf, AudioFrame p_vol_start, AudioFrame p_vol_final, float p_attenuation_filter_cutoff_hz, float p_highshelf_gain, AudioFilterSW::Processor *p_processor_l, AudioFilterSW::Processor *p_processor_r);
+	Bus *_get_send_target(const Bus *p_bus) const;
+	bool _resolve_solo_chain();
+	const AudioFrame *_filter_playback(AudioStreamPlaybackListNode *p_playback, const AudioFrame *p_source);
+	void _mix_playback(AudioStreamPlaybackListNode *p_playback);
+	void _process_bus_effects(Bus *p_bus);
+	void _mix_bus(Bus *p_bus, bool p_solo_mode);
 
 	// Should only be called on the main thread.
 	AudioStreamPlaybackListNode *_find_playback_list_node(Ref<AudioStreamPlayback> p_playback);
