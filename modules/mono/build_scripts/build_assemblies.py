@@ -364,6 +364,64 @@ def generate_sdk_package_versions():
     write_file_if_different(os.path.join(generators_dir, "Common.Constants.cs"), constants)
 
 
+def normalize_packages(output_dir, epoch=None):
+    """Give every NuGet package member the SOURCE_DATE_EPOCH timestamp.
+
+    NuGet stamps each zip member with the pack time or the source file's
+    modification time, so two builds of one commit never produce the same
+    .nupkg bytes, and every project restored from this feed records a
+    different package hash in its deps.json. Only the DOS time and date
+    fields of the local and central headers are patched in place: member
+    order, compressed streams and contents stay exactly as NuGet wrote them,
+    so the result does not depend on which deflate library Python links.
+    Returns the number of packages rewritten (0 when the variable is unset).
+    """
+    import struct
+    import time
+    import zipfile
+
+    if epoch is None:
+        epoch = os.environ.get("SOURCE_DATE_EPOCH")
+    feed = os.path.join(output_dir, "GodotSharp", "Tools", "nupkgs")
+    if not epoch or not os.path.isdir(feed):
+        print("SOURCE_DATE_EPOCH unset: NuGet package timestamps are left as packed (not reproducible).")
+        return 0
+    stamp = time.gmtime(max(int(epoch), 315532800))  # DOS dates start in 1980.
+    dos_time = (stamp.tm_hour << 11) | (stamp.tm_min << 5) | (stamp.tm_sec // 2)
+    dos_date = ((stamp.tm_year - 1980) << 9) | (stamp.tm_mon << 5) | stamp.tm_mday
+    stamp_bytes = struct.pack("<HH", dos_time, dos_date)
+    rewritten = 0
+    for name in sorted(os.listdir(feed)):
+        if not name.endswith((".nupkg", ".snupkg")):
+            continue
+        path = os.path.join(feed, name)
+        with open(path, "rb") as source:
+            data = bytearray(source.read())
+        with zipfile.ZipFile(path) as package:
+            members = package.infolist()
+            end_record = zipfile._EndRecData(package.fp)
+            central = end_record[zipfile._ECD_OFFSET]
+        if not members or end_record[zipfile._ECD_COMMENT_SIZE] or any(info.flag_bits & 0x8 for info in members):
+            raise RuntimeError(f"{path}: unexpected zip layout (comment or data descriptors); refusing to patch.")
+        before = bytes(data)
+        for info in members:
+            assert data[info.header_offset : info.header_offset + 4] == b"PK\x03\x04", (path, info.filename)
+            data[info.header_offset + 10 : info.header_offset + 14] = stamp_bytes
+        for _ in members:
+            assert data[central : central + 4] == b"PK\x01\x02", (path, central)
+            data[central + 5] = 0  # version made by: host system 0 (FAT), as NuGet writes it.
+            data[central + 12 : central + 16] = stamp_bytes
+            data[central + 38 : central + 42] = b"\x00\x00\x00\x00"  # external attributes
+            name_len, extra_len, comment_len = struct.unpack_from("<HHH", data, central + 28)
+            central += 46 + name_len + extra_len + comment_len
+        if bytes(data) != before:
+            with open(path, "wb") as target:
+                target.write(data)
+            rewritten += 1
+    print(f"Normalized {rewritten} NuGet package(s) in {feed} to SOURCE_DATE_EPOCH={epoch}.")
+    return rewritten
+
+
 def build_all(
     msbuild_tool, module_dir, output_dir, godot_platform, dev_debug, push_nupkgs_local, precision, no_deprecated, werror
 ):
@@ -403,6 +461,7 @@ def build_all(
     if exit_code != 0:
         return exit_code
 
+    normalize_packages(output_dir)
     return 0
 
 

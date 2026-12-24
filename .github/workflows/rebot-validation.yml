@@ -14,6 +14,8 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 misc/scripts/rebot_release_check.py
+      # Scenes without persisted node ids are repacked with random ids on export, breaking A/B builds.
+      - run: python3 misc/scripts/rebot_scene_ids.py check examples/relay modules/mono/tests/rebot tests
       - run: python3 -m compileall -q tests/physics/physx modules/mono/tests/rebot misc/scripts/rebot_release_check.py
   windows-physics:
     needs: ledger

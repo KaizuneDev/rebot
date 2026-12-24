@@ -8,29 +8,29 @@ size = Vector2(960, 100)
 [sub_resource type="CircleShape2D" id="PilotShape"]
 radius = 20.0
 
-[node name="SignalRun" type="Node2D"]
+[node name="SignalRun" type="Node2D" unique_id=1518349006]
 script = ExtResource("1_run")
 
-[node name="Floor" type="StaticBody2D" parent="."]
+[node name="Floor" type="StaticBody2D" parent="." unique_id=240373413]
 position = Vector2(480, 490)
 
-[node name="Collider" type="CollisionShape2D" parent="Floor"]
+[node name="Collider" type="CollisionShape2D" parent="Floor" unique_id=1115841033]
 shape = SubResource("FloorShape")
 
-[node name="Pilot" type="CharacterBody2D" parent="."]
+[node name="Pilot" type="CharacterBody2D" parent="." unique_id=271879045]
 position = Vector2(136, 320)
 
-[node name="Collider" type="CollisionShape2D" parent="Pilot"]
+[node name="Collider" type="CollisionShape2D" parent="Pilot" unique_id=267934232]
 shape = SubResource("PilotShape")
 
-[node name="HUD" type="Label" parent="."]
+[node name="HUD" type="Label" parent="." unique_id=1592128873]
 offset_left = 52.0
 offset_top = 38.0
 theme_override_colors/font_color = Color(0.37, 0.97, 0.77, 1)
 theme_override_font_sizes/font_size = 24
 text = "SIGNAL RUN     /     00"
 
-[node name="Controls" type="Label" parent="."]
+[node name="Controls" type="Label" parent="." unique_id=1466759548]
 offset_left = 52.0
 offset_top = 476.0
 theme_override_colors/font_color = Color(0.72, 0.78, 0.94, 1)

@@ -114,80 +114,80 @@ tracks/4/keys = {
 [sub_resource type="AnimationLibrary" id="Library"]
 _data = {&"Orbit": SubResource("Motion")}
 
-[node name="Relay" type="Node3D"]
+[node name="Relay" type="Node3D" unique_id=487835531]
 script = ExtResource("1_relay")
 
-[node name="World" type="WorldEnvironment" parent="."]
+[node name="World" type="WorldEnvironment" parent="." unique_id=619125552]
 environment = SubResource("Sky")
 
-[node name="Key" type="DirectionalLight3D" parent="."]
+[node name="Key" type="DirectionalLight3D" parent="." unique_id=1990860705]
 rotation = Vector3(-0.95, -0.6, 0)
 light_energy = 1.4
 shadow_enabled = true
 
-[node name="CoreLight" type="OmniLight3D" parent="."]
+[node name="CoreLight" type="OmniLight3D" parent="." unique_id=1519340799]
 position = Vector3(0, 0.6, 1.4)
 light_color = Color(0.38, 1, 0.86, 1)
 light_energy = 1.5
 omni_range = 6.0
 
-[node name="Platform" type="MeshInstance3D" parent="."]
+[node name="Platform" type="MeshInstance3D" parent="." unique_id=1667693137]
 position = Vector3(0, -2, 0)
 mesh = SubResource("Stage")
 
-[node name="Rim" type="MeshInstance3D" parent="."]
+[node name="Rim" type="MeshInstance3D" parent="." unique_id=937262637]
 position = Vector3(0, -1.81, 0)
 scale = Vector3(1.54, 0.33, 1.54)
 mesh = SubResource("Orbit")
 
-[node name="Rig" type="Node3D" parent="."]
+[node name="Rig" type="Node3D" parent="." unique_id=661615455]
 rotation = Vector3(0.3, 0, 0.12)
 position = Vector3(-0.48, 0, 0)
 
-[node name="Axle" type="MeshInstance3D" parent="Rig"]
+[node name="Axle" type="MeshInstance3D" parent="Rig" unique_id=1145152098]
 rotation = Vector3(0.75, 0, 0)
 mesh = SubResource("Orbit")
 
-[node name="Gyro" type="MeshInstance3D" parent="Rig"]
+[node name="Gyro" type="MeshInstance3D" parent="Rig" unique_id=1939468159]
 rotation = Vector3(-0.44, 0, 1.2)
 mesh = SubResource("Inner")
 
-[node name="Star" type="MeshInstance3D" parent="Rig"]
+[node name="Star" type="MeshInstance3D" parent="Rig" unique_id=1943754203]
 mesh = SubResource("Core")
 
-[node name="Satellite" type="MeshInstance3D" parent="Rig/Axle"]
+[node name="Satellite" type="MeshInstance3D" parent="Rig/Axle" unique_id=474471617]
 position = Vector3(1.585, 0, 0)
 scale = Vector3(0.37, 0.37, 0.37)
 mesh = SubResource("Core")
 
-[node name="Signal" type="MeshInstance3D" parent="Rig"]
+[node name="Signal" type="MeshInstance3D" parent="Rig" unique_id=1963387740]
 visible = false
 mesh = SubResource("Inner")
 
-[node name="Wide" type="Camera3D" parent="."]
+[node name="Wide" type="Camera3D" parent="." unique_id=93783084]
 position = Vector3(0, 2.2, 8.6)
 rotation = Vector3(-0.27, 0, 0)
 fov = 48.0
 current = true
 
-[node name="Detail" type="Camera3D" parent="."]
+[node name="Detail" type="Camera3D" parent="." unique_id=530423268]
 position = Vector3(4.1, 1.4, 3.7)
 rotation = Vector3(-0.25, 0.84, 0)
 fov = 41.0
 
-[node name="Motion" type="AnimationPlayer" parent="."]
+[node name="Motion" type="AnimationPlayer" parent="." unique_id=371475769]
 libraries/ = SubResource("Library")
 callback_mode_process = 2
 
-[node name="Chime" type="AudioStreamPlayer" parent="."]
+[node name="Chime" type="AudioStreamPlayer" parent="." unique_id=185545983]
 stream = ExtResource("3_audio")
 
-[node name="Sequence" type="Node" parent="." node_paths=PackedStringArray("motion", "wide", "detail", "audio")]
+[node name="Sequence" type="Node" parent="." unique_id=78075616 node_paths=PackedStringArray("motion", "wide", "detail", "audio")]
 script = ExtResource("2_timeline")
 motion = NodePath("../Motion")
 wide = NodePath("../Wide")
 detail = NodePath("../Detail")
 audio = NodePath("../Chime")
 
-[node name="FrameMeter" type="CanvasLayer" parent="."]
+[node name="FrameMeter" type="CanvasLayer" parent="." unique_id=1788728997]
 script = ExtResource("4_meter")
