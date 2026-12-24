@@ -53,14 +53,21 @@
 #include "spaces/jolt_space_3d.h"
 #include "spaces/jolt_temp_allocator.h"
 
+#include "scene/3d/physics/joints/joint_3d.h"
+
 JoltPhysicsServer3D::JoltPhysicsServer3D(bool p_on_separate_thread) :
 		on_separate_thread(p_on_separate_thread) {
 	singleton = this;
+	// Jolt reports joint loads but has no break limits, so the scene node compares them.
+	Joint3D::rebot_set_joint_enabled = [](RID p_joint, bool p_enabled) {
+		singleton->joint_set_enabled(p_joint, p_enabled);
+	};
 }
 
 JoltPhysicsServer3D::~JoltPhysicsServer3D() {
 	if (singleton == this) {
 		singleton = nullptr;
+		Joint3D::rebot_set_joint_enabled = nullptr;
 	}
 }
 

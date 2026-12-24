@@ -30,9 +30,11 @@
 
 #include "joint_3d.h"
 
+#include "core/config/engine.h"
 #include "core/config/project_settings.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
+#include "servers/physics_3d/physics_server_3d_manager.h"
 
 void Joint3D::_disconnect_signals() {
 	Node *node_a = get_node_or_null(a);
@@ -185,6 +187,10 @@ void Joint3D::_notification(int p_what) {
 			}
 			_update_joint(true);
 		} break;
+
+		case NOTIFICATION_INTERNAL_PHYSICS_PROCESS: {
+			_check_break();
+		} break;
 	}
 }
 
@@ -210,8 +216,11 @@ PackedStringArray Joint3D::get_configuration_warnings() const {
 	if (!warning.is_empty()) {
 		warnings.push_back(warning);
 	}
-	if ((break_force > 0 || break_torque > 0) && String(GLOBAL_GET("physics/3d/physics_engine")) != "PhysX 5 (Experimental)") {
-		warnings.push_back(RTR("Break limits are simulated by the PhysX 5 (Experimental) server only; other servers keep this joint unbreakable."));
+	if (break_force > 0 || break_torque > 0) {
+		const String server = GLOBAL_GET("physics/3d/physics_engine");
+		if (server != "PhysX 5 (Experimental)" && server != PhysicsServer3DManager::JOLT_PHYSICS_NAME) {
+			warnings.push_back(RTR("Break limits need Jolt Physics or PhysX 5 (Experimental). The current physics engine keeps this joint unbreakable."));
+		}
 	}
 
 	return warnings;
@@ -220,6 +229,7 @@ PackedStringArray Joint3D::get_configuration_warnings() const {
 void Joint3D::set_break_force(real_t p_force) {
 	ERR_FAIL_COND(!Math::is_finite(p_force) || p_force < 0);
 	break_force = p_force;
+	_update_break_check();
 	update_configuration_warnings();
 }
 
@@ -230,6 +240,7 @@ real_t Joint3D::get_break_force() const {
 void Joint3D::set_break_torque(real_t p_torque) {
 	ERR_FAIL_COND(!Math::is_finite(p_torque) || p_torque < 0);
 	break_torque = p_torque;
+	_update_break_check();
 	update_configuration_warnings();
 }
 
@@ -238,7 +249,32 @@ real_t Joint3D::get_break_torque() const {
 }
 
 void Joint3D::repair() {
+	if (!broken) {
+		return;
+	}
 	broken = false;
+	if (rebot_set_joint_enabled) {
+		rebot_set_joint_enabled(joint, true);
+	}
+	_update_break_check();
+}
+
+void Joint3D::_update_break_check() {
+	const bool breakable = break_force > 0 || break_torque > 0;
+	set_physics_process_internal(breakable && !broken && rebot_set_joint_enabled && !Engine::get_singleton()->is_editor_hint());
+}
+
+void Joint3D::_check_break() {
+	if (!is_configured()) {
+		return;
+	}
+	const bool overloaded = (break_force > 0 && _get_break_load_force() > break_force) ||
+			(break_torque > 0 && _get_break_load_torque() > break_torque);
+	if (overloaded) {
+		rebot_set_joint_enabled(joint, false);
+		rebot_mark_broken();
+		_update_break_check();
+	}
 }
 
 void Joint3D::rebot_mark_broken() {
@@ -277,7 +313,7 @@ void Joint3D::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "exclude_nodes_from_collision"), "set_exclude_nodes_from_collision", "get_exclude_nodes_from_collision");
 	ADD_GROUP("Break Limits", "break_");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "break_force", PROPERTY_HINT_RANGE, "0,100000,0.01,or_greater,suffix:N"), "set_break_force", "get_break_force");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "break_torque", PROPERTY_HINT_RANGE, "0,100000,0.01,or_greater,suffix:N\u22C5m"), "set_break_torque", "get_break_torque");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "break_torque", PROPERTY_HINT_RANGE, U"0,100000,0.01,or_greater,suffix:N\u22C5m"), "set_break_torque", "get_break_torque");
 	ADD_SIGNAL(MethodInfo("broken"));
 }
 

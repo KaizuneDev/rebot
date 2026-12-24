@@ -58,6 +58,8 @@ protected:
 	real_t params[PARAM_MAX];
 	bool flags[FLAG_MAX];
 	virtual void _configure_joint(RID p_joint, PhysicsBody3D *body_a, PhysicsBody3D *body_b) override;
+	virtual float _get_break_load_force() const override { return get_applied_force(); }
+	virtual float _get_break_load_torque() const override { return get_applied_torque(); }
 	static void _bind_methods();
 
 public:

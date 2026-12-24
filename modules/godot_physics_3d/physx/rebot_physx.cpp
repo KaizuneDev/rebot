@@ -1,23 +1,54 @@
+/**************************************************************************/
+/*  rebot_physx.cpp                                                       */
+/**************************************************************************/
+/*                         This file is part of:                          */
+/*                             GODOT ENGINE                               */
+/*                        https://godotengine.org                         */
+/**************************************************************************/
+/* Copyright (c) 2014-present Godot Engine contributors (see AUTHORS.md). */
+/* Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.                  */
+/*                                                                        */
+/* Permission is hereby granted, free of charge, to any person obtaining  */
+/* a copy of this software and associated documentation files (the        */
+/* "Software"), to deal in the Software without restriction, including    */
+/* without limitation the rights to use, copy, modify, merge, publish,    */
+/* distribute, sublicense, and/or sell copies of the Software, and to     */
+/* permit persons to whom the Software is furnished to do so, subject to  */
+/* the following conditions:                                              */
+/*                                                                        */
+/* The above copyright notice and this permission notice shall be         */
+/* included in all copies or substantial portions of the Software.        */
+/*                                                                        */
+/* THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,        */
+/* EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF     */
+/* MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. */
+/* IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY   */
+/* CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,   */
+/* TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE      */
+/* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
+/**************************************************************************/
+
 // Rebot experimental CPU solver. The existing 3D server owns RIDs, areas,
 // query acceleration, node callbacks and force integration. PhysX owns the
 // rigid constraint solve and pose integration, never an additional second step.
-#include <PxPhysicsAPI.h>
-#include <extensions/PxDefaultCpuDispatcher.h>
-#include <extensions/PxRigidBodyExt.h>
-#include <extensions/PxGearJoint.h>
-#include <extensions/PxRackAndPinionJoint.h>
-#include <extensions/PxSphericalJoint.h>
-#include <cooking/PxCooking.h>
-
 #include "../godot_physics_server_3d.h"
-#include "rebot_constraints.h"
 #include "physx_link_3d.h"
 #include "physx_simulation.h"
-#include "scene/3d/physics/joints/joint_3d.h"
-#include "core/debugger/engine_debugger.h"
+#include "rebot_constraints.h"
+
 #include "core/config/project_settings.h"
+#include "core/debugger/engine_debugger.h"
 #include "core/os/os.h"
+#include "scene/3d/physics/joints/joint_3d.h"
 #include "servers/physics_3d/physics_server_3d_wrap_mt.h"
+
+#include <PxPhysicsAPI.h>
+#include <cooking/PxCooking.h>
+#include <extensions/PxDefaultCpuDispatcher.h>
+#include <extensions/PxGearJoint.h>
+#include <extensions/PxRackAndPinionJoint.h>
+#include <extensions/PxRigidBodyExt.h>
+#include <extensions/PxSphericalJoint.h>
 
 void register_physx_links() {
 	GDREGISTER_CLASS(PhysXLink3D);
@@ -603,6 +634,23 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 		return world;
 	}
 
+	// Force or torque that held a scene joint together in the last completed step.
+	float joint_load(RID p_joint, bool p_torque) const {
+		GodotJoint3D *source = joint_owner.get_or_null(p_joint);
+		if (!source || source->get_body_count() < 1) {
+			return 0.0f;
+		}
+		World *const *world = worlds.getptr(source->get_body_ptr()[0]->get_space());
+		PxJoint *const *native = world ? (*world)->native_joints.getptr(source) : nullptr;
+		if (!native || !(*native)->getConstraint()) {
+			return 0.0f;
+		}
+		PxVec3 force(0.f);
+		PxVec3 torque(0.f);
+		(*native)->getConstraint()->getForce(force, torque);
+		return p_torque ? torque.magnitude() : force.magnitude();
+	}
+
 	void publish_frame(const World &world, GodotSpace3D *space, uint64_t elapsed) {
 		PxSimulationStatistics stats;
 		world.scene->getSimulationStatistics(stats);
@@ -833,6 +881,16 @@ public:
 			print_line(dispatcher ? "REBOT_PHYSX_DEVICE active=CPU gpu_compiled=false" : "REBOT_PHYSX_DEVICE active=compatibility gpu_compiled=false");
 		}
 	}
+
+	float pin_joint_get_applied_force(RID p_joint) const override { return joint_load(p_joint, false); }
+	float hinge_joint_get_applied_force(RID p_joint) const override { return joint_load(p_joint, false); }
+	float hinge_joint_get_applied_torque(RID p_joint) const override { return joint_load(p_joint, true); }
+	float slider_joint_get_applied_force(RID p_joint) const override { return joint_load(p_joint, false); }
+	float slider_joint_get_applied_torque(RID p_joint) const override { return joint_load(p_joint, true); }
+	float cone_twist_joint_get_applied_force(RID p_joint) const override { return joint_load(p_joint, false); }
+	float cone_twist_joint_get_applied_torque(RID p_joint) const override { return joint_load(p_joint, true); }
+	float generic_6dof_joint_get_applied_force(RID p_joint) const override { return joint_load(p_joint, false); }
+	float generic_6dof_joint_get_applied_torque(RID p_joint) const override { return joint_load(p_joint, true); }
 
 	void step(real_t delta) override {
 		if (!active || delta <= 0) {

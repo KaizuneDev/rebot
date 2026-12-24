@@ -60,7 +60,7 @@ Pin unchanged: NVIDIA PhysX 5.7.0 `176bc52d9605cedf79a5631ca42a42716f5f6d9d`. CP
 |---|---|---|---|
 | D01 | Gear | PASS (CPU, Windows) | `PhysXLink3D` MODE_GEAR -> PxGearJoint with hinge drift correction; `gear_link.gd` ratio 2 measured within 0.1 % |
 | D02 | Rack and pinion | PASS (CPU, Windows) | MODE_RACK_AND_PINION -> PxRackAndPinionJoint over native revolute + prismatic; rack speed 0.999993 u/s for 2*pi rad/s |
-| D03 | General breakability | PASS (PhysX, Windows) | `Joint3D.break_force/break_torque` on every inherited joint; `joint_break.gd` force, torque, control and repair cases |
+| D03 | General breakability | PASS (PhysX and Jolt, Windows) | `Joint3D.break_force/break_torque` on every inherited joint; `joint_break.gd` force, torque, control and repair cases on PhysX. `joint_load.gd` with Jolt measured 19.6 N for a 19.6 N load on all five joint types, then one break and one repair each. The same fixture on PhysX awaits its first hosted run |
 | D04 | Reduced-coordinate articulations | FAIL | No owned articulation graph |
 | D05 | GPU PhysX | BLOCKED | Static CPU build only, not Vulkan visibility |
 | D06 | PVD/OmniPVD | BLOCKED | Instrumentation disabled by SCsub |

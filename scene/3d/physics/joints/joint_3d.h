@@ -48,12 +48,16 @@ class Joint3D : public Node3D {
 	String warning;
 	bool configured = false;
 
-	// Rebot: break limits, honored by the PhysX server (0 = unbreakable). The
-	// registry lets that server reach the node from a joint RID; main thread only.
+	// Rebot: break limits (0 = unbreakable). PhysX enforces them inside its solver and uses
+	// the registry to reach the node from a joint RID. For Jolt the node compares the load
+	// of the last step with the limits. Main thread only.
 	real_t break_force = 0;
 	real_t break_torque = 0;
 	bool broken = false;
 	inline static HashMap<RID, Joint3D *> rebot_registry;
+
+	void _update_break_check();
+	void _check_break();
 
 protected:
 	void _disconnect_signals();
@@ -63,6 +67,10 @@ protected:
 	void _notification(int p_what);
 
 	virtual void _configure_joint(RID p_joint, PhysicsBody3D *body_a, PhysicsBody3D *body_b) = 0;
+
+	// Load carried during the last physics step, in newtons and newton meters.
+	virtual float _get_break_load_force() const { return 0.0f; }
+	virtual float _get_break_load_torque() const { return 0.0f; }
 
 	static void _bind_methods();
 
@@ -89,6 +97,10 @@ public:
 	real_t get_break_torque() const;
 	bool is_broken() const { return broken; }
 	void repair();
+	// Set by a server that reports joint loads but does not enforce limits itself.
+	// Switching a joint off has to keep its anchors, so that `repair()` can restore them.
+	typedef void (*SetJointEnabled)(RID p_joint, bool p_enabled);
+	inline static SetJointEnabled rebot_set_joint_enabled = nullptr;
 	// Called by the physics server after a step; emits `broken` on the main loop.
 	void rebot_mark_broken();
 	static Joint3D *rebot_find(RID p_joint) {

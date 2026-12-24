@@ -73,6 +73,11 @@ void JoltJoint3D::_wake_up_bodies() {
 void JoltJoint3D::_update_enabled() {
 	if (jolt_ref != nullptr) {
 		jolt_ref->SetEnabled(enabled);
+		if (!enabled) {
+			// Jolt keeps the last impulses of a disabled constraint. They would be reported as a
+			// current load and applied as a warm start once the joint is enabled again.
+			jolt_ref->ResetWarmStart();
+		}
 	}
 }
 

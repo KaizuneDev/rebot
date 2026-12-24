@@ -16,8 +16,28 @@
 				Returns the joint's internal [RID] from the [PhysicsServer3D].
 			</description>
 		</method>
+		<method name="is_broken" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Returns [code]true[/code] if the joint exceeded [member break_force] or [member break_torque] and no longer connects its bodies. This state is not saved with the scene. See also [method repair].
+			</description>
+		</method>
+		<method name="repair">
+			<return type="void" />
+			<description>
+				Connects the bodies again after the joint has broken. The joint keeps its original anchors, so move the bodies back first to avoid a sudden pull. Does nothing if the joint is not broken.
+			</description>
+		</method>
 	</methods>
 	<members>
+		<member name="break_force" type="float" setter="set_break_force" getter="get_break_force" default="0.0">
+			The force in newtons above which the joint breaks. If [code]0.0[/code], force never breaks the joint.
+			[b]Note:[/b] Break limits only work with Jolt Physics and, in builds that include it, PhysX. They have no effect when using GodotPhysics3D.
+		</member>
+		<member name="break_torque" type="float" setter="set_break_torque" getter="get_break_torque" default="0.0">
+			The torque in newton meters above which the joint breaks. If [code]0.0[/code], torque never breaks the joint. [PinJoint3D] does not transfer torque, so it ignores this limit.
+			[b]Note:[/b] Break limits only work with Jolt Physics and, in builds that include it, PhysX. They have no effect when using GodotPhysics3D.
+		</member>
 		<member name="exclude_nodes_from_collision" type="bool" setter="set_exclude_nodes_from_collision" getter="get_exclude_nodes_from_collision" default="true">
 			If [code]true[/code], the two bodies bound together do not collide with each other.
 		</member>
@@ -36,4 +56,11 @@
 			Negative values are not allowed and will be silently [code]max(0, solver_priority)[/code] when set.
 		</member>
 	</members>
+	<signals>
+		<signal name="broken">
+			<description>
+				Emitted once when the joint breaks because its load exceeded [member break_force] or [member break_torque].
+			</description>
+		</signal>
+	</signals>
 </class>

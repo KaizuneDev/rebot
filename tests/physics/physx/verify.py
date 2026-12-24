@@ -74,8 +74,16 @@ def exercise(editor, backend, fixture, hz=60):
             ):
                 raise RuntimeError("Missing native links, debugger samples or break events")
             return
+        if fixture.name == "joint_load.gd":
+            if output.count("REBOT_LOAD ") != 5 or "REBOT_LOAD_OK joints=5" not in output:
+                raise RuntimeError("A joint did not report its load, break once and recover")
+            return
         if fixture.name == "joint_break.gd":
-            if "REBOT_BREAK_OK" not in output or "REBOT_JOINT type=PxSphericalJoint" not in output or "REBOT_JOINT type=PxRevoluteJoint" not in output:
+            if (
+                "REBOT_BREAK_OK" not in output
+                or "REBOT_JOINT type=PxSphericalJoint" not in output
+                or "REBOT_JOINT type=PxRevoluteJoint" not in output
+            ):
                 raise RuntimeError("Inherited joints did not break or recover natively")
             return
         if fixture.name == "stepping.gd":
@@ -162,8 +170,19 @@ if __name__ == "__main__":
             Path(__file__).with_name("pair_filter.gd"),
         ):
             exercise(args.editor.resolve(strict=True), name, scene)
-    for fixture in ("parity_extended.gd", "space_recovery.gd", "drive_roundtrip.gd", "link_roundtrip.gd", "gear_link.gd", "stepping.gd", "joint_break.gd"):
+    for fixture in (
+        "parity_extended.gd",
+        "space_recovery.gd",
+        "drive_roundtrip.gd",
+        "link_roundtrip.gd",
+        "gear_link.gd",
+        "stepping.gd",
+        "joint_break.gd",
+    ):
         exercise(args.editor.resolve(), PX, Path(__file__).with_name(fixture))
+    # GodotPhysics3D does not report joint loads, so break limits have no effect there.
+    for name in (PX, "Jolt Physics"):
+        exercise(args.editor.resolve(), name, Path(__file__).with_name("joint_load.gd"))
     for rate in (30, 60, 120):
         exercise(args.editor.resolve(), PX, Path(__file__).with_name("ccd_stress.gd"), rate)
-    print("REBOT_PHYSX_OK backends=3 scenes=19")
+    print("REBOT_PHYSX_OK backends=3 scenes=20")
