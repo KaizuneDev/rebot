@@ -174,6 +174,10 @@ protected:
 	real_t m_linearStiffness[3] = {};
 	real_t m_linearDamping[3] = {};
 	real_t m_linearTarget[3] = {};
+	real_t m_linearMotorVelocity[3] = {};
+	real_t m_angularStiffness[3] = {};
+	real_t m_angularDamping[3] = {};
+	real_t m_angularTarget[3] = {};
 	real_t m_linearDriveForceLimit[3] = { FLT_MAX, FLT_MAX, FLT_MAX };
 	//!@}
 

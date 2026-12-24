@@ -25,11 +25,46 @@ struct RebotJoint {
 	float speed = 0;
 	float impulse = 0;
 	bool cone = false;
-	bool spring[3] = {};
-	float stiffness[3] = {};
-	float damping[3] = {};
-	float force[3] = {};
-	PxVec3 target{0.f};
+	bool drive[6] = {};
+	float stiffness[6] = {};
+	float damping[6] = {};
+	float force[6] = {};
+	PxVec3 target[2] = { PxVec3(0.f), PxVec3(0.f) };
+	PxVec3 velocity[2] = { PxVec3(0.f), PxVec3(0.f) };
+
+	bool read_drive(GodotGeneric6DOFJoint3D *d6, Vector3::Axis axis, bool angular, Array &signature) {
+		const int k = angular ? 1 : 0;
+		const int index = 3 * k + int(axis);
+		const bool sprung = d6->get_flag(axis, angular ? PS3DE::G6DOF_JOINT_FLAG_ENABLE_ANGULAR_SPRING : PS3DE::G6DOF_JOINT_FLAG_ENABLE_LINEAR_SPRING);
+		const bool driven = d6->get_flag(axis, angular ? PS3DE::G6DOF_JOINT_FLAG_ENABLE_ANGULAR_MOTOR : PS3DE::G6DOF_JOINT_FLAG_ENABLE_LINEAR_MOTOR);
+		drive[index] = sprung || driven;
+		signature.push_back(drive[index]);
+		if (!drive[index]) {
+			return true;
+		}
+		if (sprung) {
+			stiffness[index] = d6->get_param(axis, angular ? PS3DE::G6DOF_JOINT_ANGULAR_SPRING_STIFFNESS : PS3DE::G6DOF_JOINT_LINEAR_SPRING_STIFFNESS);
+			damping[index] = d6->get_param(axis, angular ? PS3DE::G6DOF_JOINT_ANGULAR_SPRING_DAMPING : PS3DE::G6DOF_JOINT_LINEAR_SPRING_DAMPING);
+			target[k][axis] = d6->get_param(axis, angular ? PS3DE::G6DOF_JOINT_ANGULAR_SPRING_EQUILIBRIUM_POINT : PS3DE::G6DOF_JOINT_LINEAR_SPRING_EQUILIBRIUM_POINT);
+		}
+		if (driven) {
+			// Velocity servo: PhysX applies damping to the target velocity error.
+			// Use a finite gain, bounded by the user drive force or torque.
+			velocity[k][axis] = d6->get_param(axis, angular ? PS3DE::G6DOF_JOINT_ANGULAR_MOTOR_TARGET_VELOCITY : PS3DE::G6DOF_JOINT_LINEAR_MOTOR_TARGET_VELOCITY);
+			damping[index] += 100.f;
+		}
+		force[index] = d6->get_param(axis, angular ? PS3DE::G6DOF_JOINT_ANGULAR_DRIVE_TORQUE_LIMIT : PS3DE::G6DOF_JOINT_LINEAR_DRIVE_FORCE_LIMIT);
+		if (!PxIsFinite(stiffness[index]) || !PxIsFinite(damping[index]) || !PxIsFinite(force[index]) || !PxIsFinite(target[k][axis]) || !PxIsFinite(velocity[k][axis]) ||
+				stiffness[index] < 0 || damping[index] < 0 || force[index] < 0) {
+			return false;
+		}
+		signature.push_back(stiffness[index]);
+		signature.push_back(damping[index]);
+		signature.push_back(force[index]);
+		signature.push_back(target[k][axis]);
+		signature.push_back(velocity[k][axis]);
+		return true;
+	}
 
 	void free_axis(int i) {
 		low[i] = 1;
@@ -93,26 +128,8 @@ struct RebotJoint {
 				b = d6->getFrameOffsetB();
 				for (int i = 0; i < 3; ++i) {
 					const auto axis = Vector3::Axis(i);
-					if (d6->get_flag(axis, PS3DE::G6DOF_JOINT_FLAG_ENABLE_ANGULAR_MOTOR) ||
-							d6->get_flag(axis, PS3DE::G6DOF_JOINT_FLAG_ENABLE_LINEAR_MOTOR) ||
-							d6->get_flag(axis, PS3DE::G6DOF_JOINT_FLAG_ENABLE_ANGULAR_SPRING)) {
+					if (!read_drive(d6, axis, false, signature) || !read_drive(d6, axis, true, signature)) {
 						return false;
-					}
-					spring[i] = d6->get_flag(axis, PS3DE::G6DOF_JOINT_FLAG_ENABLE_LINEAR_SPRING);
-					signature.push_back(spring[i]);
-					if (spring[i]) {
-						stiffness[i] = d6->get_param(axis, PS3DE::G6DOF_JOINT_LINEAR_SPRING_STIFFNESS);
-						damping[i] = d6->get_param(axis, PS3DE::G6DOF_JOINT_LINEAR_SPRING_DAMPING);
-						force[i] = d6->get_param(axis, PS3DE::G6DOF_JOINT_LINEAR_DRIVE_FORCE_LIMIT);
-						target[i] = d6->get_param(axis, PS3DE::G6DOF_JOINT_LINEAR_SPRING_EQUILIBRIUM_POINT);
-						if (!PxIsFinite(stiffness[i]) || !PxIsFinite(damping[i]) || !PxIsFinite(force[i]) || !PxIsFinite(target[i]) ||
-								stiffness[i] < 0 || damping[i] < 0 || force[i] < 0) {
-							return false;
-						}
-						signature.push_back(stiffness[i]);
-						signature.push_back(damping[i]);
-						signature.push_back(force[i]);
-						signature.push_back(target[i]);
 					}
 					if (d6->get_flag(axis, PS3DE::G6DOF_JOINT_FLAG_ENABLE_LINEAR_LIMIT)) {
 						low[i] = d6->get_param(axis, PS3DE::G6DOF_JOINT_LINEAR_LOWER_LIMIT);
@@ -195,7 +212,7 @@ struct RebotJoint {
 		}
 		for (int i = 0; i < 6; ++i) {
 			const auto axis = PxD6Axis::Enum(i);
-			if (i < 3 && spring[i]) {
+			if (drive[i] && low[i] != high[i]) {
 				joint->setDrive(PxD6Drive::Enum(i), PxD6JointDrive(stiffness[i], damping[i], force[i], false));
 			}
 			if (low[i] > high[i]) {
@@ -207,8 +224,15 @@ struct RebotJoint {
 				}
 			}
 		}
-		if (!target.isZero()) {
-			joint->setDrivePosition(PxTransform(target));
+		if (!target[0].isZero() || !target[1].isZero()) {
+			const PxVec3 &r = target[1];
+			const PxQuat orientation = PxQuat(r.x, PxVec3(1, 0, 0)) * PxQuat(r.y, PxVec3(0, 1, 0)) * PxQuat(r.z, PxVec3(0, 0, 1));
+			joint->setDrivePosition(PxTransform(target[0], orientation));
+		}
+		if (!velocity[0].isZero() || !velocity[1].isZero()) {
+			// SDK twist/swing drive uses the opposite angular velocity sign
+			// from positive B-relative-to-A rotation in the scene API.
+			joint->setDriveVelocity(velocity[0], -velocity[1]);
 		}
 		if (low[3] < high[3]) {
 			joint->setTwistLimit(PxJointAngularLimitPair(low[3], high[3]));

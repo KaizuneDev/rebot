@@ -503,7 +503,7 @@ void GodotGeneric6DOFJoint3D::set_param(Vector3::Axis p_axis, PS3DE::G6DOFJointA
 
 		} break;
 		case PS3DE::G6DOF_JOINT_LINEAR_MOTOR_TARGET_VELOCITY: {
-			// Not implemented in GodotPhysics3D backend
+			m_linearMotorVelocity[p_axis] = p_value;
 		} break;
 		case PS3DE::G6DOF_JOINT_LINEAR_MOTOR_FORCE_LIMIT: {
 			// Not implemented in GodotPhysics3D backend
@@ -518,13 +518,13 @@ void GodotGeneric6DOFJoint3D::set_param(Vector3::Axis p_axis, PS3DE::G6DOFJointA
 			m_linearTarget[p_axis] = p_value;
 		} break;
 		case PS3DE::G6DOF_JOINT_ANGULAR_SPRING_STIFFNESS: {
-			// Not implemented in GodotPhysics3D backend
+			m_angularStiffness[p_axis] = p_value;
 		} break;
 		case PS3DE::G6DOF_JOINT_ANGULAR_SPRING_DAMPING: {
-			// Not implemented in GodotPhysics3D backend
+			m_angularDamping[p_axis] = p_value;
 		} break;
 		case PS3DE::G6DOF_JOINT_ANGULAR_SPRING_EQUILIBRIUM_POINT: {
-			// Not implemented in GodotPhysics3D backend
+			m_angularTarget[p_axis] = p_value;
 		} break;
 		case PS3DE::G6DOF_JOINT_LINEAR_DRIVE_FORCE_LIMIT: {
 			m_linearDriveForceLimit[p_axis] = p_value;
@@ -596,7 +596,7 @@ real_t GodotGeneric6DOFJoint3D::get_param(Vector3::Axis p_axis, PS3DE::G6DOFJoin
 
 		} break;
 		case PS3DE::G6DOF_JOINT_LINEAR_MOTOR_TARGET_VELOCITY: {
-			// Not implemented in GodotPhysics3D backend
+			return m_linearMotorVelocity[p_axis];
 		} break;
 		case PS3DE::G6DOF_JOINT_LINEAR_MOTOR_FORCE_LIMIT: {
 			// Not implemented in GodotPhysics3D backend
@@ -611,13 +611,13 @@ real_t GodotGeneric6DOFJoint3D::get_param(Vector3::Axis p_axis, PS3DE::G6DOFJoin
 			return m_linearTarget[p_axis];
 		} break;
 		case PS3DE::G6DOF_JOINT_ANGULAR_SPRING_STIFFNESS: {
-			// Not implemented in GodotPhysics3D backend
+			return m_angularStiffness[p_axis];
 		} break;
 		case PS3DE::G6DOF_JOINT_ANGULAR_SPRING_DAMPING: {
-			// Not implemented in GodotPhysics3D backend
+			return m_angularDamping[p_axis];
 		} break;
 		case PS3DE::G6DOF_JOINT_ANGULAR_SPRING_EQUILIBRIUM_POINT: {
-			// Not implemented in GodotPhysics3D backend
+			return m_angularTarget[p_axis];
 		} break;
 		case PS3DE::G6DOF_JOINT_LINEAR_DRIVE_FORCE_LIMIT: {
 			return m_linearDriveForceLimit[p_axis];
