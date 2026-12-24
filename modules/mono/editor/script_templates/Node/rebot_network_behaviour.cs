@@ -1,5 +1,5 @@
-// meta-name: Rebot | Network Behaviour
-// meta-description: Subscribe to the current multiplayer peer lifecycle while enabled. Requires Rebot.SDK with behaviours enabled.
+// meta-name: Rebot | Network Behavior
+// meta-description: Subscribe to the current multiplayer peer lifecycle while enabled. Requires Rebot.SDK with behaviors enabled.
 // meta-space-indent: 4
 
 using _BINDINGS_NAMESPACE_;

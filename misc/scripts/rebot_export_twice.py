@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def export(editor: Path, source: Path, destination: Path, packages: Path) -> dict:
+def export(editor: Path, source: Path, destination: Path, packages: Path) -> dict[str, str]:
     env = dict(os.environ, NUGET_PACKAGES=str(packages), DOTNET_CLI_TELEMETRY_OPTOUT="1")
     # Two levels below the repository root, where the project's NuGet.Config expects the feed.
     with tempfile.TemporaryDirectory(dir=ROOT / "bin") as temp:
@@ -30,8 +30,12 @@ def export(editor: Path, source: Path, destination: Path, packages: Path) -> dic
         subprocess.run(["dotnet", "build", "--verbosity", "quiet"], cwd=project, env=env, check=True)
         subprocess.run([editor, "--headless", "--path", project, "--import"], env=env, check=True, timeout=600)
         destination.mkdir(parents=True)
-        subprocess.run([editor, "--headless", "--path", project, "--export-release", "Windows Desktop", destination / "Relay.exe"],
-                       env=env, check=True, timeout=900)
+        subprocess.run(
+            [editor, "--headless", "--path", project, "--export-release", "Windows Desktop", destination / "Relay.exe"],
+            env=env,
+            check=True,
+            timeout=900,
+        )
     digests = {}
     for path in sorted(destination.rglob("*")):
         if path.is_file():
@@ -47,8 +51,15 @@ def main():
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(dir=ROOT / "bin") as temp:
         base = Path(temp)
-        runs = [export(args.editor.resolve(strict=True), args.project.resolve(strict=True), base / f"player-{tag}", base / f"packages-{tag}")
-                for tag in ("A", "B")]
+        runs = [
+            export(
+                args.editor.resolve(strict=True),
+                args.project.resolve(strict=True),
+                base / f"player-{tag}",
+                base / f"packages-{tag}",
+            )
+            for tag in ("A", "B")
+        ]
     names = sorted(set(runs[0]) | set(runs[1]))
     differences = [name for name in names if runs[0].get(name) != runs[1].get(name)]
     report = {

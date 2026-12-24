@@ -40,14 +40,18 @@ def check(editor, root):
             data.mkdir(exist_ok=True)
         if config is not None:
             content = '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n'
-            content += 'interface/editor/fonts/main_font_size = 17\n'
+            content += "interface/editor/fonts/main_font_size = 17\n"
             for key, value in config.items():
                 content += f"{key} = {json.dumps(value, ensure_ascii=False)}\n"
             (data / "editor_settings-4.9.tres").write_text(content, encoding="utf-8")
         result = subprocess.run(
             [profile / editor.name, "--headless", "--project-manager", "--quit-after", "5"],
-            cwd=profile, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            encoding="utf-8", errors="replace", timeout=90,
+            cwd=profile,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            encoding="utf-8",
+            errors="replace",
+            timeout=90,
         )
         if result.returncode or "ERROR:" in result.stdout or "<null>" in result.stdout:
             raise RuntimeError(f"{label}: {result.stdout}")
@@ -56,7 +60,7 @@ def check(editor, root):
         target = expected or data / "Rebot/Projects"
         if not match or Path(json.loads(match[1])) != target or not target.is_dir():
             raise RuntimeError(f"{label}: wrong location: {match}, wanted {target}")
-        if config is not None and 'interface/editor/fonts/main_font_size = 17' not in persisted:
+        if config is not None and "interface/editor/fonts/main_font_size = 17" not in persisted:
             raise RuntimeError("Unrelated preference was lost")
         if list(target.glob(".rebot-check-*")):
             raise RuntimeError("Write test leaked temporary data")
@@ -99,10 +103,18 @@ def check(editor, root):
     def recover(folder):
         result = subprocess.run(
             [folder / editor.name, "--headless", "--project-manager", "--quit-after", "5"],
-            cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            encoding="utf-8", errors="replace", timeout=90,
+            cwd=folder,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            encoding="utf-8",
+            errors="replace",
+            timeout=90,
         )
-        if result.returncode or "<null>" in result.stdout or 'setting "_default_project_path" does not exist' in result.stdout:
+        if (
+            result.returncode
+            or "<null>" in result.stdout
+            or 'setting "_default_project_path" does not exist' in result.stdout
+        ):
             raise RuntimeError(result.stdout)
         return result.stdout
 
@@ -115,7 +127,7 @@ def check(editor, root):
     print("PASS: no available directory; no files replaced", flush=True)
 
     broken, data = recovery_profile("broken")
-    original = b"[gd_resource type=\"EditorSettings\" format=3]\n[resource]\n_default_project_path = ["
+    original = b'[gd_resource type="EditorSettings" format=3]\n[resource]\n_default_project_path = ['
     settings = data / "editor_settings-4.9.tres"
     settings.write_bytes(original)
     diagnostic = recover(broken)

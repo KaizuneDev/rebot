@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="GameObject3D" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../class.xsd">
+	<brief_description>
+		A 3D entity whose behavior is composed from component nodes.
+	</brief_description>
+	<description>
+		GameObject3D marks the boundary of one entity in the scene. Its direct children are its components, for example a [MeshInstance3D], a [CollisionShape3D] or a node with a script. A child that is itself a GameObject3D is a separate entity, not a component.
+		The scene tree still owns every transform and lifetime, so components are saved, instantiated and inherited like any other node.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="add_component">
+			<return type="bool" />
+			<param index="0" name="component" type="Node" />
+			<param index="1" name="persist" type="bool" default="false" />
+			<description>
+				Adds [param component] as a child and returns [code]true[/code] on success. The node must not have a parent and must not be a [GameObject3D].
+				If [param persist] is [code]true[/code], the component also gets an owner, so it is saved with the scene. See [member Node.owner].
+			</description>
+		</method>
+		<method name="detach_component">
+			<return type="bool" />
+			<param index="0" name="component" type="Node" />
+			<description>
+				Removes [param component] from this entity without freeing it and returns [code]true[/code] on success. The caller is then responsible for freeing the node or adding it elsewhere.
+			</description>
+		</method>
+		<method name="get_component" qualifiers="const">
+			<return type="Node" />
+			<param index="0" name="type" type="StringName" />
+			<description>
+				Returns the first component whose native class is [param type] or inherits it, or [code]null[/code] if there is none. Script class names are not matched. See [method Object.is_class].
+			</description>
+		</method>
+		<method name="get_components" qualifiers="const">
+			<return type="Node[]" />
+			<description>
+				Returns all components in tree order.
+			</description>
+		</method>
+		<method name="is_component_enabled" qualifiers="const">
+			<return type="bool" />
+			<param index="0" name="component" type="Node" />
+			<description>
+				Returns [code]true[/code] if [param component] belongs to this entity and its [member Node.process_mode] is not [constant Node.PROCESS_MODE_DISABLED].
+			</description>
+		</method>
+		<method name="set_component_enabled">
+			<return type="void" />
+			<param index="0" name="component" type="Node" />
+			<param index="1" name="enabled" type="bool" />
+			<description>
+				Enables or disables a single component. A disabled component stops processing and, if it is a [Node3D], is hidden. Enabling it restores its previous process mode and visibility.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="active" type="bool" setter="set_active" getter="is_active" default="true">
+			If [code]false[/code], the entity and its components stop processing and are hidden. Setting it back to [code]true[/code] restores the previous process mode and visibility.
+		</member>
+		<member name="object_layer" type="int" setter="set_object_layer" getter="get_object_layer" default="1">
+			A bitmask for grouping entities in game code. It does not affect rendering layers or physics collision layers.
+		</member>
+		<member name="tag" type="StringName" setter="set_tag" getter="get_tag" default="&amp;&quot;&quot;">
+			A name for identifying the entity in game code, for example [code]&amp;"Player"[/code].
+		</member>
+	</members>
+</class>

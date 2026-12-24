@@ -31,8 +31,6 @@
 #include "editor_theme_manager.h"
 
 #include "core/config/engine.h"
-#include "editor/themes/rebot_palette.h"
-
 #include "core/error/error_macros.h"
 #include "core/io/resource_loader.h"
 #include "core/object/callable_mp.h"
@@ -45,6 +43,7 @@
 #include "editor/themes/editor_icons.h"
 #include "editor/themes/editor_scale.h"
 #include "editor/themes/editor_theme.h"
+#include "editor/themes/rebot_palette.h"
 #include "editor/themes/theme_classic.h"
 #include "editor/themes/theme_modern.h"
 #include "scene/resources/style_box_flat.h"

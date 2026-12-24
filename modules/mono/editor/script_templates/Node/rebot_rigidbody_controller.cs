@@ -1,5 +1,5 @@
 // meta-name: Rebot | Rigidbody Controller
-// meta-description: Apply directional force to a parent RigidBody3D. Requires Rebot.SDK with behaviours enabled.
+// meta-description: Apply directional force to a parent RigidBody3D. Requires Rebot.SDK with behaviors enabled.
 // meta-space-indent: 4
 
 using _BINDINGS_NAMESPACE_;

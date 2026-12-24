@@ -28,6 +28,11 @@
 /doc/                                         @godotengine/documentation
 /doc/tools/                                   @godotengine/documentation @godotengine/buildsystem
 /doc/translations/                            @godotengine/i18n
+/docs/                                        @KaizuneDev
+
+# Examples
+
+/examples/                                    @KaizuneDev
 
 # Drivers
 
@@ -308,6 +313,8 @@
 /modules/mono/doc_classes/                    @godotengine/dotnet @godotengine/documentation
 /modules/mono/editor/                         @godotengine/dotnet @godotengine/editor
 /modules/mono/editor/**/SCsub                 @godotengine/dotnet @godotengine/editor @godotengine/buildsystem
+/modules/mono/tests/                          @godotengine/dotnet @godotengine/tests
+/modules/mono/tests/**/*.py                   @godotengine/dotnet @godotengine/tests @godotengine/buildsystem
 
 ## Text
 /modules/freetype/                            @godotengine/buildsystem

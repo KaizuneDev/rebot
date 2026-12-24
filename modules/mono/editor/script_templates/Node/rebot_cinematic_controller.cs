@@ -1,5 +1,5 @@
 // meta-name: Rebot | Cinematic Controller
-// meta-description: Switch between two assigned cameras after a timed hold. Requires Rebot.SDK with behaviours enabled.
+// meta-description: Switch between two assigned cameras after a timed hold. Requires Rebot.SDK with behaviors enabled.
 // meta-space-indent: 4
 
 using _BINDINGS_NAMESPACE_;

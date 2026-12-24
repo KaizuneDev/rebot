@@ -1,11 +1,40 @@
+/**************************************************************************/
+/*  project_templates.cpp                                                 */
+/**************************************************************************/
+/*                         This file is part of:                          */
+/*                             GODOT ENGINE                               */
+/*                        https://godotengine.org                         */
+/**************************************************************************/
+/* Copyright (c) 2014-present Godot Engine contributors (see AUTHORS.md). */
+/* Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.                  */
+/*                                                                        */
+/* Permission is hereby granted, free of charge, to any person obtaining  */
+/* a copy of this software and associated documentation files (the        */
+/* "Software"), to deal in the Software without restriction, including    */
+/* without limitation the rights to use, copy, modify, merge, publish,    */
+/* distribute, sublicense, and/or sell copies of the Software, and to     */
+/* permit persons to whom the Software is furnished to do so, subject to  */
+/* the following conditions:                                              */
+/*                                                                        */
+/* The above copyright notice and this permission notice shall be         */
+/* included in all copies or substantial portions of the Software.        */
+/*                                                                        */
+/* THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,        */
+/* EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF     */
+/* MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. */
+/* IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY   */
+/* CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,   */
+/* TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE      */
+/* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
+/**************************************************************************/
+
 // SPDX-License-Identifier: MIT
 // Copyright (c) Rebot contributors
-
-#include "project_operations.h"
 
 #include "core/io/dir_access.h"
 #include "core/io/file_access.h"
 #include "core/string/translation.h"
+#include "editor/project_manager/project_operations.h"
 
 PackedStringArray ProjectOperations::template_names() {
 	return { "Empty 2D", "Empty 3D", "2D Platformer", "3D First Person", "3D Third Person", "Animation Studio", "Cinematic Production" };
@@ -13,13 +42,20 @@ PackedStringArray ProjectOperations::template_names() {
 
 String ProjectOperations::template_description(int p_template) {
 	switch (p_template) {
-		case 0: return TTR("A blank Node2D scene for canvas artwork, sprites or a game.");
-		case 1: return TTR("An empty Node3D root for building your own world.");
-		case 2: return TTR("Move with the arrow keys and jump with Space. Includes a GDScript controller, floor and physics shapes.");
-		case 3: return TTR("Explore a lit stage. Arrow keys move and turn the first-person GDScript controller.");
-		case 4: return TTR("Follow a character with a chase camera. Arrow keys move and turn the GDScript controller.");
-		case 5: return TTR("An editable 2D motion loop with a polygon and an AnimationPlayer position track.");
-		case 6: return TTR("A lit 3D set with a looping camera dolly. Edit the camera keys in AnimationPlayer.");
+		case 0:
+			return TTR("A blank Node2D scene for canvas artwork, sprites or a game.");
+		case 1:
+			return TTR("An empty Node3D root for building your own world.");
+		case 2:
+			return TTR("Move with the arrow keys and jump with Space. Includes a GDScript controller, floor and physics shapes.");
+		case 3:
+			return TTR("Explore a lit stage. Arrow keys move and turn the first-person GDScript controller.");
+		case 4:
+			return TTR("Follow a character with a chase camera. Arrow keys move and turn the GDScript controller.");
+		case 5:
+			return TTR("An editable 2D motion loop with a polygon and an AnimationPlayer position track.");
+		case 6:
+			return TTR("A lit 3D set with a looping camera dolly. Edit the camera keys in AnimationPlayer.");
 	}
 	return String();
 }
@@ -167,21 +203,25 @@ Error ProjectOperations::write_template(const String &p_folder, int p_template) 
 	}
 	String text = "[gd_scene format=3]\n\n";
 	switch (p_template) {
-		case 0: text += "[node name=\"World\" type=\"Node2D\"]\n"; break;
-		case 1: text += "[node name=\"World\" type=\"Node3D\"]\n"; break;
-		case 2: text += platformer_scene; break;
+		case 0:
+			text += "[node name=\"World\" type=\"Node2D\"]\n";
+			break;
+		case 1:
+			text += "[node name=\"World\" type=\"Node3D\"]\n";
+			break;
+		case 2:
+			text += platformer_scene;
+			break;
 		case 3:
 		case 4: {
-			text += String(walk_scene).replace("@visible@", p_template == 4 ? "true" : "false")
-					.replace("@eye@", p_template == 4 ? "Vector3(0,1.8,5)" : "Vector3(0,0.65,0)");
+			text += String(walk_scene).replace("@visible@", p_template == 4 ? "true" : "false").replace("@eye@", p_template == 4 ? "Vector3(0,1.8,5)" : "Vector3(0,0.65,0)");
 		} break;
 		case 5:
 		case 6: {
-			text += String(motion_scene).replace("@stage@", p_template == 5 ? cutout : dolly)
-					.replace("@subject@", p_template == 5 ? "Diamond" : "Dolly")
-					.replace("@keys@", p_template == 5 ? "Vector2(220,300),Vector2(700,180),Vector2(220,300)" : "Vector3(0,0,6),Vector3(0,0,3.8),Vector3(0,0,6)");
+			text += String(motion_scene).replace("@stage@", p_template == 5 ? cutout : dolly).replace("@subject@", p_template == 5 ? "Diamond" : "Dolly").replace("@keys@", p_template == 5 ? "Vector2(220,300),Vector2(700,180),Vector2(220,300)" : "Vector3(0,0,6),Vector3(0,0,3.8),Vector3(0,0,6)");
 		} break;
-		default: return ERR_INVALID_PARAMETER;
+		default:
+			return ERR_INVALID_PARAMETER;
 	}
 	Ref<FileAccess> scene = FileAccess::open(p_folder.path_join("Main.tscn"), FileAccess::WRITE);
 	if (scene.is_null() || !scene->store_string(text)) {

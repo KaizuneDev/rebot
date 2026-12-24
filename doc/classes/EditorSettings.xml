@@ -1388,8 +1388,20 @@
 		<member name="project_manager/directory_naming_convention" type="int" setter="" getter="">
 			Directory naming convention for the project manager. Options are "No Convention" (project name is directory name), "kebab-case" (default), "snake_case", "camelCase", "PascalCase", or "Title Case".
 		</member>
+		<member name="project_manager/hub_theme" type="int" setter="" getter="">
+			The color theme of the project manager. Options are "Rebot Dark" (default), "Rebot Light", or "Follow System".
+		</member>
+		<member name="project_manager/project_cards" type="bool" setter="" getter="">
+			If [code]true[/code], the project manager shows projects as cards instead of a list.
+		</member>
+		<member name="project_manager/project_template" type="int" setter="" getter="">
+			The template selected by default when creating a project in the project manager.
+		</member>
 		<member name="project_manager/sorting_order" type="int" setter="" getter="">
 			The sorting order to use in the project manager. When changing the sorting order in the project manager, this setting is set permanently in the editor settings.
+		</member>
+		<member name="project_manager/start_page" type="int" setter="" getter="">
+			The page the project manager shows when it opens. Options are "Home" (default) or "Projects".
 		</member>
 		<member name="run/auto_save/save_before_running" type="bool" setter="" getter="">
 			If [code]true[/code], saves all scenes and scripts automatically before running the project. Setting this to [code]false[/code] prevents the editor from saving if there are no changes which can speed up the project startup slightly, but it makes it possible to run a project that has unsaved changes. (Unsaved changes will not be visible in the running project.)

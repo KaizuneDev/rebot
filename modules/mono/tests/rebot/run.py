@@ -75,13 +75,13 @@ def check(editor: Path, work: Path) -> None:
 
     packages = editor.parent / "GodotSharp" / "Tools" / "nupkgs"
     (project / "NuGet.Config").write_text(
-        '<configuration><packageSources><clear/>'
+        "<configuration><packageSources><clear/>"
         f'<add key="local" value={quoteattr(str(packages))}/>'
         '<add key="nuget.org" value="https://api.nuget.org/v3/index.json"/>'
-        '</packageSources><packageSourceMapping>'
+        "</packageSources><packageSourceMapping>"
         '<packageSource key="local"><package pattern="Rebot.*"/></packageSource>'
         '<packageSource key="nuget.org"><package pattern="Microsoft.*"/></packageSource>'
-        '</packageSourceMapping></configuration>',
+        "</packageSourceMapping></configuration>",
         encoding="utf-8",
     )
     # A project without the new property must still own its namespace. The test
@@ -110,12 +110,12 @@ def check(editor: Path, work: Path) -> None:
     for filename in ("RebotProbe.cs", "RebotCheck.cs"):
         shutil.copyfile(FIXTURES / filename, project / filename)
     (project / "check.tscn").write_text(
-        '[gd_scene format=3]\n'
+        "[gd_scene format=3]\n"
         '[ext_resource type="Script" path="res://RebotCheck.cs" id="1"]\n'
         '[ext_resource type="Script" path="res://RebotProbe.cs" id="2"]\n'
         '[node name="Main" type="Node"]\nscript = ExtResource("1")\n'
         '[node name="Off" type="Node" parent="."]\nscript = ExtResource("2")\nEnabled = false\n'
-        'Speed = 8.25\n_lives = 7\nLevel = 4\n',
+        "Speed = 8.25\n_lives = 7\nLevel = 4\n",
         encoding="utf-8",
     )
     run("dotnet", "build", "RebotCheck.csproj", "--verbosity", "quiet")

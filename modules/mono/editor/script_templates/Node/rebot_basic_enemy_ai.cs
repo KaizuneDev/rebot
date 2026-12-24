@@ -1,5 +1,5 @@
 // meta-name: Rebot | Basic Enemy AI
-// meta-description: Follow a 2D target in range without pathfinding. Requires Rebot.SDK with behaviours enabled.
+// meta-description: Follow a 2D target in range without pathfinding. Requires Rebot.SDK with behaviors enabled.
 // meta-space-indent: 4
 
 using _BINDINGS_NAMESPACE_;

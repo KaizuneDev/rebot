@@ -117,7 +117,6 @@ public:
 	void set_is_missing(bool p_missing);
 	void set_is_grayed(bool p_grayed);
 
-
 	ProjectListItemControl();
 };
 
@@ -215,7 +214,6 @@ public:
 
 		String get_last_edited_string() const;
 	};
-
 
 private:
 	String _config_path;
@@ -334,7 +332,6 @@ public:
 	const HashSet<String> &get_selected_project_keys() const;
 	int get_single_selected_index() const;
 	void erase_selected_projects(bool p_delete_project_contents);
-
 
 	void update_columns();
 

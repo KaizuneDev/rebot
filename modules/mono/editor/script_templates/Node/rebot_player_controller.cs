@@ -1,5 +1,5 @@
 // meta-name: Rebot | Player Controller
-// meta-description: Move a parent Node2D with directional actions. Requires Rebot.SDK with behaviours enabled.
+// meta-description: Move a parent Node2D with directional actions. Requires Rebot.SDK with behaviors enabled.
 // meta-space-indent: 4
 
 using _BINDINGS_NAMESPACE_;

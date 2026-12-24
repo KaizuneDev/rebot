@@ -17,7 +17,7 @@ Each row is a **target**, not a shipped feature. Dependencies are minimum inputs
 | 9 VFX | 6, 7 | Compile a typed spawn/update/output graph, seek a seeded effect, reject cycles. | compile time, particle GPU time |
 | 10 AI/ML | 3, physics queries | Sight-to-blackboard decision, then bounded external training bridge and a Python-free inference fixture. | sensor cost, steps/s, inference latency |
 | 11 Multiplayer | 3 | Host/client spawn and reconnect over ENet, then bundled native WebRTC interop with a browser via relay. | packet size, RTT and loss recovery |
-| 12 Media/audio | 6 | Capability probe, subtitle and dialogue seek against a cut. Check software decode and absent codec fallback. | A/V skew, callback overruns |
+| 12 Media/audio | 6 | Capability probe, subtitle and dialog seek against a cut. Check software decode and absent codec fallback. | A/V skew, callback overruns |
 | 13 Assets/export | 2, 6, 12 | Reimport a moved source by UID, validate dependencies, queue restartable image/audio renders and test exported games. | reimport time, frames/s |
 | 14 Studio | 5–9, 12, 13 | Open, edit and render short 2D and 3D productions; play the same sequences in a game. | preview latency, render consistency |
 | 15 Release | all above | Native/managed platform matrix, upgrade and rollback fixtures, long runs, signed artifacts and license review. | CPU/GPU p50/p95, memory slopes, crash counts |

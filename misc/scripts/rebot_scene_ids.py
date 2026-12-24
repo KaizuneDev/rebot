@@ -16,7 +16,7 @@ import re
 import sys
 from pathlib import Path
 
-HEADER = re.compile(r'^\[node (?P<fields>.*)\]\s*$')
+HEADER = re.compile(r"^\[node (?P<fields>.*)\]\s*$")
 FIELD = re.compile(r'(\w+)=("(?:[^"\\]|\\.)*"|[^\s\]]+)')
 TRAILING = (" node_paths=", " groups=")
 
@@ -30,7 +30,7 @@ def node_headers(text):
 
 
 def stable_id(scene, name, parent, taken):
-    seed = f"{scene}\n{name}\n{parent}".encode("utf-8")
+    seed = f"{scene}\n{name}\n{parent}".encode()
     value = int.from_bytes(hashlib.sha256(seed).digest()[:4], "big") & 0x7FFFFFFF
     while value == 0 or value in taken:
         value = (value + 1) & 0x7FFFFFFF
@@ -40,7 +40,6 @@ def stable_id(scene, name, parent, taken):
 
 def assign(path, root):
     text = path.read_text(encoding="utf-8")
-    newline = "\r\n" if "\r\n" in text else "\n"
     lines = text.split("\n")
     taken = {int(f["unique_id"]) for _, _, f in node_headers(text) if "unique_id" in f}
     added = 0
@@ -71,7 +70,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=["assign", "check"])
     parser.add_argument("paths", nargs="+", type=Path, help="Scenes, or folders searched for *.tscn")
-    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2], help="Repository root the ids are derived from")
+    parser.add_argument(
+        "--root",
+        type=Path,
+        default=Path(__file__).resolve().parents[2],
+        help="Repository root the ids are derived from",
+    )
     args = parser.parse_args()
     scenes = []
     for item in args.paths:

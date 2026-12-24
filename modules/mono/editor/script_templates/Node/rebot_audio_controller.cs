@@ -1,5 +1,5 @@
 // meta-name: Rebot | Audio Controller
-// meta-description: Play an assigned audio source on the accept action. Requires Rebot.SDK with behaviours enabled.
+// meta-description: Play an assigned audio source on the accept action. Requires Rebot.SDK with behaviors enabled.
 // meta-space-indent: 4
 
 using _BINDINGS_NAMESPACE_;

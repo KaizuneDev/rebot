@@ -1,5 +1,5 @@
 // meta-name: Rebot | Camera Controller
-// meta-description: Follow an assigned 3D target from a fixed world offset. Requires Rebot.SDK with behaviours enabled.
+// meta-description: Follow an assigned 3D target from a fixed world offset. Requires Rebot.SDK with behaviors enabled.
 // meta-space-indent: 4
 
 using _BINDINGS_NAMESPACE_;

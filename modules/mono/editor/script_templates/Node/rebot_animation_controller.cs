@@ -1,5 +1,5 @@
 // meta-name: Rebot | Animation Controller
-// meta-description: Play an existing animation on startup. Requires Rebot.SDK with behaviours enabled.
+// meta-description: Play an existing animation on startup. Requires Rebot.SDK with behaviors enabled.
 // meta-space-indent: 4
 
 using _BINDINGS_NAMESPACE_;

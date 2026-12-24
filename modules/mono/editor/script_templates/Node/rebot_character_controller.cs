@@ -1,5 +1,5 @@
 // meta-name: Rebot | Character Controller
-// meta-description: Move a parent CharacterBody3D in the XZ plane with gravity. Requires Rebot.SDK with behaviours enabled.
+// meta-description: Move a parent CharacterBody3D in the XZ plane with gravity. Requires Rebot.SDK with behaviors enabled.
 // meta-space-indent: 4
 
 using _BINDINGS_NAMESPACE_;

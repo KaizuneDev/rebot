@@ -1,5 +1,5 @@
-// meta-name: Rebot | Empty Behaviour
-// meta-description: Log when this component first starts. Requires Rebot.SDK with behaviours enabled.
+// meta-name: Rebot | Empty Behavior
+// meta-description: Log when this component first starts. Requires Rebot.SDK with behaviors enabled.
 // meta-space-indent: 4
 
 using _BINDINGS_NAMESPACE_;
