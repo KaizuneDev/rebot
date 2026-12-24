@@ -34,12 +34,20 @@ jobs:
         with:
           dotnet-version: '10.0.100'
       - run: python -m pip install scons==4.11.1
+      - name: Record selected image and toolchain
+        run: |
+          $epoch = git show -s --format=%ct HEAD
+          "SOURCE_DATE_EPOCH=$epoch" >> $env:GITHUB_ENV
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $vc = Get-Content "$vs\VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt"
+          $sdk = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Include" -Directory | Sort-Object Name | Select-Object -Last 1).Name
+          Write-Output "::notice title=Build image::$env:ImageVersion VC=$vc Kits=$sdk Python=$(python --version) Dotnet=$(dotnet --version)"
       - run: ./misc/scripts/build_physx.ps1
       - name: Build CPU solver, editor and runtime
         env:
           REBOT_PHYSX: '1'
         run: |
-          $flags = @('platform=windows','arch=x86_64','module_mono_enabled=yes','optimize=none','debug_symbols=no','d3d12=no','angle=no','accesskit=no','scu_build=yes','scu_limit=8','-j4')
+          $flags = @('platform=windows','arch=x86_64','module_mono_enabled=yes','optimize=none','debug_symbols=no','d3d12=no','angle=no','accesskit=no','scu_build=yes','scu_limit=8','linkflags=/Brepro','-j4')
           scons @flags target=editor
           if ($LASTEXITCODE) { exit 1 }
           scons @flags target=template_release
@@ -76,16 +84,47 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           pattern: evidence-*
-      - name: Compare individual payloads and complete archives
-        shell: bash
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+          path: source
+      - name: Compare every member and all four checksums
+        run: python3 source/misc/scripts/rebot_compare.py evidence-A evidence-B --output differences.json
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unsigned-differences
+          path: differences.json
+          if-no-files-found: error
+  prior-evidence:
+    # Read only immutable evidence from the failed historical comparison.
+    if: github.repository == 'KaizuneDev/rebot' && github.event_name == 'push' && contains(github.event.head_commit.message, '[audit-51461439724]')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51461439724
+          pattern: evidence-*
+          path: prior
+      - name: Diagnose historical differences without executing build output
         run: |
-          set -eu
-          for replica in A B; do
-            jq -er '.components[] | select(.type == "file") | [.name, .hashes[0].content] | @tsv' \
-              "evidence-$replica/qa.cdx.json" > "$replica.tsv"
-          done
-          diff -u A.tsv B.tsv
-          diff -u evidence-{A,B}/qa/SHA256SUMS.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          from misc.scripts.rebot_compare import compare, load
+          left = Path('prior/evidence-A')
+          right = Path('prior/evidence-B')
+          for replica in [left, right]:
+              for archive, digest in load(replica)[0].items():
+                  print(f'::notice title=Baseline::{replica.name} {archive} {digest}')
+          compare(left, right)
+          PY
   desktop-smoke:
     needs: ledger
     strategy:
@@ -112,6 +151,7 @@ jobs:
       - shell: bash
         run: |
           set -euo pipefail
+          echo "::notice title=Host compiler::$(c++ --version | head -1)"
           test "$(uname -m)" = "${{ matrix.arch }}"
           python -m pip install scons==4.11.1
           for target in editor template_release; do
