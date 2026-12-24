@@ -43,6 +43,11 @@ def compare(left, right):
         for label, data in (("A", a), ("B", b)):
             digest = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
             print(f"::notice title={category} {label}::{len(data)} records, map SHA256 {digest}")
+    # Hosted runners limit notices per step. Emit the compact path summary
+    # before the detailed records so uncached clients can diagnose drift.
+    paths = [item["name"] for item in differences if item["category"] == "member"]
+    summary = json.dumps(paths[:40]).replace("%", "%25")
+    print(f"::notice title=Changed members::{len(paths)} differences: {summary[:4000]}")
     for record in differences[:30]:
         message = json.dumps(record, sort_keys=True).replace("%", "%25")
         print(f"::notice title=Byte mismatch::{message}")

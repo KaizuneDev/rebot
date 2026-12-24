@@ -120,10 +120,10 @@ jobs:
           from misc.scripts.rebot_compare import compare, load
           left = Path('prior/evidence-A')
           right = Path('prior/evidence-B')
+          compare(left, right)
           for replica in [left, right]:
               for archive, digest in load(replica)[0].items():
                   print(f'::notice title=Baseline::{replica.name} {archive} {digest}')
-          compare(left, right)
           PY
   desktop-smoke:
     needs: ledger
