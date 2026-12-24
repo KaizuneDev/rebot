@@ -5,6 +5,7 @@
 
 #include "core/io/dir_access.h"
 #include "core/io/file_access.h"
+#include "core/object/callable_mp.h"
 #include "core/os/os.h"
 #include "core/os/thread.h"
 #include "editor/file_system/editor_paths.h"
