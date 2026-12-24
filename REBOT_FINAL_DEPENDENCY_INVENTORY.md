@@ -35,3 +35,14 @@ ff6f78ee0b80c607f15621265e9de6700392e614d1c7a840f7e41dbf029b2ff3  Rebot-Editor-w
 61b40f85421d3bd265243e7e7cb96a4e48bccec55efcac0a30c915cb35309fd1  Rebot-Runtime-win64-1.0.0-dev.8.zip
 524ece4e4a70376962fe0f3f88517d0f100d28ed6e6483c5fc2a729f0602c3a1  Rebot-SDK-1.0.0-dev.8.zip
 ```
+
+## GameObject private build — supersedes prior QA inventory
+
+Working-tree builds before commits ddeb6ab32c07fdd4323573e0ec423dcd60c14c3c / 205b53f134b3a180fe3d3afcb23eaa0203e7e623, packaging checkpoint 74330a64be2c5b6d6e72f1f7bdc76862a4f51198 with updated notices. Root SPDX SHA256 `61be8117a7900fc630ab8ddf30e5956d61656c177e8a20398c089dead9c8e8a0`; 4 archives, 462 file entries. Structural scanner: 449 records, no unresolved vendor roots. Independent local SHA256 comparison against SPDX and CRC scan of each outer ZIP succeeded. Not independent builds. Scratch folder: bin/object-qa-_qmf1dj2/qa. Not public downloads.
+
+```text
+56e82ca30d909b0918c97de8bf03bf9eb89f2c7753d4a85a3688a475b415c332  Rebot-Editor-win64-1.0.0-dev.8.zip
+c3885ec6f10bbb984e3bf7cb119c495617e25b42353ce669eb48c9d25e82ac88  Rebot-Relay-win64-1.0.0-dev.8.zip
+b97aa4942995922019e06f796e17c786e4d6106ba6f6b774984212317aba3f9a  Rebot-Runtime-win64-1.0.0-dev.8.zip
+2c23b3f037015a95f91960b5b894f331a7ee6b657cf68cf1a1698b440b7d2708  Rebot-SDK-1.0.0-dev.8.zip
+```

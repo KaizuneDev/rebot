@@ -75,3 +75,7 @@ Local editor feed ZIP entries use wall-clock dates (e.g. 2026-12-24 11:28:12 on 
   ]
 }
 ```
+
+## GameObject checkpoint
+
+A/B requested on hosted run 51570645108; comparison BLOCKED pending both. Local editor and template are different targets in the same working tree, not an independent reproduction. No new claim about prior 18 differing occurrences. Last confirmed comparison remains FAIL.

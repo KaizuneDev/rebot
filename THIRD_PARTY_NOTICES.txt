@@ -535,3 +535,5 @@ The optional Visual Studio automation components are not distributed here.
 
 PhysXLink3D uses the fixed and distance joint APIs of the above PhysX 5.7.0
 CPU SDK. No additional NVIDIA application, tool, CUDA or GPU library included.
+
+GameObject3D authoring and migration use existing Rebot runtime and editor facilities. No additional third-party SDK is included for these features.

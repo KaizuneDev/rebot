@@ -9,3 +9,7 @@ Still required: independently reviewed native linker maps, embedded dependency a
 ## Link integration rescan — BLOCKED
 
 Private package scan: zero unresolved vendor roots, 447 archive/component records. Release mode explicitly rejected the set: `Blocked: no reviewed redistribution approval for these exact bytes`. Four archive hashes are in the final inventory. No approved list was changed. PhysX CPU notice matched upstream after whitespace normalization. Unreviewed transitive, static, platform and content rights remain blocked. Root SPDX covers private QA only.
+
+## GameObject build — BLOCKED
+
+Release mode of rebot_release_check.py exited 1: “Blocked: no reviewed redistribution approval for these exact bytes”. Private structural mode exited 0. Updated SPDX, engine notice and inventory do not clear NOASSERTION records. Do not distribute the editor, SDK, runtime or game archives.

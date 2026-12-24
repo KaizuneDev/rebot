@@ -19,3 +19,7 @@ The earlier private ZIPs are quarantined. In both Microsoft.VisualStudio.Interop
 ## PhysX link and telemetry audit
 
 The fixed and distance constraints use the already linked PhysXExtensions. No change to the six static inputs. Checked the upstream tag and normalized 5.7.0 license text against THIRD_PARTY_NOTICES.txt. Build macros disable PVD and OmniPVD instrumentation despite the static PvdSDK dependency. No CUDA, Blast, GPU binary or external debugger is added or approved. A source grant does not establish clearance for separately packaged software.
+
+## GameObject authoring snapshot
+
+No new third-party package, static library or GPU binary was added to the build. Existing limitations on preview assemblies, native linking, codec and asset clearance still apply. Rebuild and review matching managed glue for the changed ClassDB surface.

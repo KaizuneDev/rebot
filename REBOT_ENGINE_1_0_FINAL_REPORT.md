@@ -46,3 +46,7 @@ Verified remote push; see REBOT_NVIDIA_PHYSX_ADVANCED_INTEGRATION.md. Historical
 | Full debugger and constraints | FAIL | No general joint break parity, gears, remote overlay acceptance or step controls. |
 | Hosted build matrix and fresh independent comparison | BLOCKED | Workflow 51566221931 started; previous run 51552154949 still had ten member differences. |
 | Redistribution and publication | BLOCKED | Private scan 447 records; 460 SPDX file entries. No exact digest approval, signature or RC. |
+
+## GameObject development gate — 74330a64be2c5b6d6e72f1f7bdc76862a4f51198
+
+Local Windows native editor, template, managed and scene fixtures PASS. Mandatory release decision BLOCKED. No master merge or release. See REBOT_ENGINE_1_0_COMPLETE_ENGINEERING_REPORT.md for scope, caveats, measurements, architecture decisions and matrix. Earlier binary counts refer only to prior private snapshots.

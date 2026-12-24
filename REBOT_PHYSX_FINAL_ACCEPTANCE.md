@@ -24,3 +24,7 @@ Tested the working tree committed as `afa47cc6286c12009f713807c2a66a029a20b29c`.
 | Complete joint and debugging parity | FAIL | No gear/rack, break controls on arbitrary existing joints, complete limit visualization, cast traces or simulation controls. Distance spring tuning and endpoint replacement need additional tests. |
 | GPU-requested CPU route | PASS | REBOT_PHYSX_GPU=1 reported CUDA dynamics not linked; 290-tick link fixture still returned 0. No GPU runtime initialization. |
 | GPU simulation | BLOCKED | CPU-only build. No CUDA or GPU package clearance. |
+
+## GameObject build regression
+
+PASS for the unchanged 16-fixture Windows suite: REBOT_PHYSX_OK backends=3 scenes=16. CCD at 30/60/120 Hz: respectively 338519, 415857 and 274153 microseconds of fixture wall time, 128/128 shots contacting per rate, zero nonfinite and tunnel counts. Not evidence for unimplemented constraints or GPU dynamics. No physics backend change in this checkpoint.
