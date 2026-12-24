@@ -23,6 +23,11 @@ func _check() -> void:
 		return
 	var graph := get_tree().root.find_child("RebotRenderGraph", true, false) as EditorDock
 	assert(graph)
+	var physics := get_tree().root.find_child("RebotPhysics", true, false) as EditorDock
+	if not physics or not physics.find_children("*", "ItemList", true, false).size():
+		push_error("Physics debugger not registered")
+		return
+	print("REBOT_PHYSICS_DOCK_OK")
 	if OS.has_environment("REBOT_TEST_GRAPH"):
 		graph.make_visible()
 		var picker: EditorFileDialog = graph.get("picker")

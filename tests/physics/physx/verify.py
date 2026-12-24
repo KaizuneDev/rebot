@@ -62,6 +62,18 @@ def exercise(editor, backend, fixture, hz=60):
         ):
             raise RuntimeError("Scene failed or backend fell back")
         reports = re.findall(r"REBOT_PHYSX actors=(\d+) steps=(\d+) contacts=(\d+) joints=(\d+) cooked=(\d+)", output)
+        if fixture.name == "link_roundtrip.gd":
+            required = (
+                "REBOT_LINK type=PxDistanceJoint",
+                "REBOT_LINK type=PxFixedJoint",
+                "REBOT_LINK_OK breaks=2",
+                "REBOT_PHYSX_DEVICE active=CPU gpu_compiled=false",
+            )
+            if not all(item in output for item in required) or not re.search(
+                r"REBOT_FRAME solve_us=\d+ awake=1 sleeping=0 anchors=1", output
+            ):
+                raise RuntimeError("Missing native links, debugger samples or break events")
+            return
         if fixture.name == "drive_roundtrip.gd":
             # The coincident colliders have connected-body collision disabled.
             if (
@@ -129,8 +141,8 @@ if __name__ == "__main__":
             Path(__file__).with_name("pair_filter.gd"),
         ):
             exercise(args.editor.resolve(strict=True), name, scene)
-    for fixture in ("parity_extended.gd", "space_recovery.gd", "drive_roundtrip.gd"):
+    for fixture in ("parity_extended.gd", "space_recovery.gd", "drive_roundtrip.gd", "link_roundtrip.gd"):
         exercise(args.editor.resolve(), PX, Path(__file__).with_name(fixture))
     for rate in (30, 60, 120):
         exercise(args.editor.resolve(), PX, Path(__file__).with_name("ccd_stress.gd"), rate)
-    print("REBOT_PHYSX_OK backends=3 scenes=15")
+    print("REBOT_PHYSX_OK backends=3 scenes=16")

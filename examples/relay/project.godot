@@ -16,7 +16,10 @@ project/assembly_name="Relay"
 project/prefer_csharp=true
 
 [editor_plugins]
-enabled=PackedStringArray("res://addons/rebot_timeline/plugin.cfg")
+enabled=PackedStringArray("res://addons/rebot_timeline/plugin.cfg", "res://addons/rebot_physics/plugin.cfg")
+
+[debug]
+physx/stream_frames=true
 
 [rendering]
 renderer/rendering_method="gl_compatibility"

@@ -9,9 +9,15 @@
 
 #include "../godot_physics_server_3d.h"
 #include "rebot_constraints.h"
+#include "physx_link_3d.h"
+#include "core/debugger/engine_debugger.h"
 #include "core/config/project_settings.h"
 #include "core/os/os.h"
 #include "servers/physics_3d/physics_server_3d_wrap_mt.h"
+
+void register_physx_links() {
+	GDREGISTER_CLASS(PhysXLink3D);
+}
 
 namespace {
 using namespace physx;
@@ -61,7 +67,10 @@ struct World final : PxSimulationEventCallback, PxSimulationFilterCallback {
 	PxScene *scene = nullptr;
 	HashMap<GodotBody3D *, PxRigidActor *> actors;
 	LocalVector<PxJoint *> joints;
+	HashMap<PxJoint *, ObjectID> links;
 	Array topology;
+	bool sampling = false;
+	Array samples;
 	uint64_t contacts = 0;
 	uint64_t steps = 0;
 	uint64_t cooked = 0;
@@ -91,6 +100,11 @@ struct World final : PxSimulationEventCallback, PxSimulationFilterCallback {
 			PxContactPairPoint points[32];
 			const PxU32 size = pair.extractContacts(points, 32);
 			contacts += size;
+			if (sampling) {
+				for (PxU32 n = 0; n < size && samples.size() < 128; n++) {
+					samples.push_back(Array{ gd(points[n].position), gd(points[n].normal) });
+				}
+			}
 			auto *body = static_cast<GodotBody3D *>(header.actors[0]->userData);
 			GodotSpace3D *space = body->get_space();
 			if (space->is_debugging_contacts()) {
@@ -199,6 +213,7 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 	PxDefaultCpuDispatcher *dispatcher = nullptr;
 	HashMap<GodotSpace3D *, World *> worlds;
 	bool trace = false;
+	bool stream_frames = false;
 
 	void retire(GodotSpace3D *space) {
 		World **slot = worlds.getptr(space);
@@ -362,6 +377,39 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 			}
 			plans.push_back(plan);
 		}
+		struct LinkPlan {
+			PhysXLink3D *link;
+			GodotBody3D *a;
+			GodotBody3D *b;
+		};
+		LocalVector<LinkPlan> links;
+		// This server runs on the main thread. Resolve scene paths here, never on SDK workers.
+		for (auto *it = PhysXLink3D::live.first(); it; it = it->next()) {
+			auto *link = it->self();
+			if (link->broken) {
+				continue;
+			}
+			auto *first = Object::cast_to<PhysicsBody3D>(link->get_node_or_null(link->body_a));
+			auto *second = Object::cast_to<PhysicsBody3D>(link->get_node_or_null(link->body_b));
+			if (!first || !second || first == second) {
+				WARN_PRINT_ONCE("PhysXLink3D inactive: two distinct PhysicsBody3D paths required.");
+				continue;
+			}
+			auto *a = body_owner.get_or_null(first->get_rid());
+			auto *b = body_owner.get_or_null(second->get_rid());
+			if (!a || !b || a->get_space() != space) {
+				continue;
+			}
+			if (b->get_space() != space || (a->get_mode() <= PS3DE::BODY_MODE_KINEMATIC && b->get_mode() <= PS3DE::BODY_MODE_KINEMATIC) || (!link->fixed && link->min_distance > link->max_distance)) {
+				WARN_PRINT_ONCE("PhysXLink3D inactive: check shared space, dynamic endpoint and distance interval.");
+				continue;
+			}
+			links.push_back({ link, a, b });
+			signature.push_back(link->get_instance_id());
+			signature.push_back(link->revision);
+			signature.push_back(a->get_self());
+			signature.push_back(b->get_self());
+		}
 		if (worlds.has(space)) {
 			if (worlds[space]->topology == signature) {
 				return worlds[space];
@@ -404,7 +452,103 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 				print_line(vformat("REBOT_JOINT type=%s", String(joint->getConcreteTypeName())));
 			}
 		}
+		for (const LinkPlan &plan : links) {
+			const auto *link = plan.link;
+			auto *a = world->actors[plan.a];
+			auto *b = world->actors[plan.b];
+			PxJoint *joint = nullptr;
+			if (link->fixed) {
+				joint = PxFixedJointCreate(*sdk, a, px(link->frame_a), b, px(link->frame_b));
+			} else {
+				auto *distance = PxDistanceJointCreate(*sdk, a, px(link->frame_a), b, px(link->frame_b));
+				if (distance) {
+					distance->setMinDistance(link->min_distance);
+					distance->setMaxDistance(link->max_distance);
+					distance->setTolerance(0.001f);
+					distance->setStiffness(link->stiffness);
+					distance->setDamping(link->damping);
+					distance->setDistanceJointFlag(PxDistanceJointFlag::eMIN_DISTANCE_ENABLED, link->min_distance > 0);
+					distance->setDistanceJointFlag(PxDistanceJointFlag::eMAX_DISTANCE_ENABLED, true);
+					distance->setDistanceJointFlag(PxDistanceJointFlag::eSPRING_ENABLED, link->stiffness > 0 || link->damping > 0);
+				}
+				joint = distance;
+			}
+			if (!joint) {
+				WARN_PRINT_ONCE("PhysXLink3D allocation failed. Custom links are inactive in compatibility spaces.");
+				return nullptr;
+			}
+			joint->setConstraintFlag(PxConstraintFlag::eCOLLISION_ENABLED, link->collide_connected);
+			joint->setBreakForce(link->break_force > 0 ? link->break_force : PX_MAX_F32,
+					link->fixed && link->break_torque > 0 ? link->break_torque : PX_MAX_F32);
+			world->joints.push_back(joint);
+			world->links.insert(joint, link->get_instance_id());
+			if (trace) {
+				print_line(vformat("REBOT_LINK type=%s", String(joint->getConcreteTypeName())));
+			}
+		}
 		return world;
+	}
+
+	void publish_frame(const World &world, GodotSpace3D *space, uint64_t elapsed) {
+		PxSimulationStatistics stats;
+		world.scene->getSimulationStatistics(stats);
+		Dictionary frame;
+		frame["space"] = space->get_self().get_id();
+		frame["solve_us"] = elapsed;
+		frame["pairs"] = stats.nbDiscreteContactPairsWithContacts;
+		frame["adds"] = stats.getNbBroadPhaseAdds();
+		frame["removes"] = stats.getNbBroadPhaseRemoves();
+		frame["constraint_bytes"] = stats.requiredContactConstraintMemory;
+		frame["contacts"] = world.samples;
+		frame["joints"] = world.joints.size();
+		frame["active_constraints"] = stats.nbActiveConstraints;
+		Array bodies;
+		int asleep = 0;
+		int awake = 0;
+		for (const auto &entry : world.actors) {
+			if (entry.key->get_mode() <= PS3DE::BODY_MODE_KINEMATIC) {
+				continue;
+			}
+			auto *actor = static_cast<PxRigidDynamic *>(entry.value);
+			const bool sleeping = actor->isSleeping();
+			if (sleeping) {
+				asleep++;
+			} else {
+				awake++;
+			}
+			if (bodies.size() >= 128) {
+				continue;
+			}
+			auto *node = Object::cast_to<Node>(ObjectDB::get_instance(entry.key->get_instance_id()));
+			String path = node && node->is_inside_tree() ? String(node->get_path()) : String();
+			bodies.push_back(Array{ path, gd((actor->getGlobalPose() * actor->getCMassLocalPose()).p),
+					gd(actor->getLinearVelocity()), gd(actor->getAngularVelocity()), sleeping, entry.key->get_collision_layer() });
+		}
+		frame["bodies"] = bodies;
+		frame["sleeping"] = asleep;
+		frame["awake"] = awake;
+		Array anchors;
+		for (PxJoint *joint : world.joints) {
+			if (anchors.size() >= 128) {
+				break;
+			}
+			PxRigidActor *a = nullptr;
+			PxRigidActor *b = nullptr;
+			joint->getActors(a, b);
+			if (a && b) {
+				anchors.push_back(Array{ gd(a->getGlobalPose() * joint->getLocalPose(PxJointActorIndex::eACTOR0)),
+						gd(b->getGlobalPose() * joint->getLocalPose(PxJointActorIndex::eACTOR1)) });
+			}
+		}
+		frame["anchors"] = anchors;
+		if (trace) {
+			print_line(vformat("REBOT_FRAME solve_us=%d awake=%d sleeping=%d anchors=%d contacts=%d", elapsed, awake, asleep, anchors.size(), world.samples.size()));
+		}
+#ifdef DEBUG_ENABLED
+		if (stream_frames && EngineDebugger::is_active()) {
+			EngineDebugger::get_singleton()->send_message("rebot_physx:frame", Array{ frame });
+		}
+#endif
 	}
 
 	void advance(World &world, GodotSpace3D *space, real_t delta) {
@@ -459,6 +603,11 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 				}
 			}
 		}
+		world.sampling = (trace || stream_frames) && world.steps % 10 == 0;
+		if (world.sampling) {
+			world.samples.clear();
+		}
+		const uint64_t start = world.sampling ? OS::get_singleton()->get_ticks_usec() : 0;
 		world.scene->simulate(delta);
 		PxU32 error = 0;
 		if (!world.scene->fetchResults(true, &error) || error) {
@@ -466,6 +615,7 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 			retire(space);
 			ERR_FAIL_MSG("PhysX fetchResults failed. Discarding the failed scene.");
 		}
+		const uint64_t elapsed = world.sampling ? OS::get_singleton()->get_ticks_usec() - start : 0;
 		// A failed step must never publish NaNs to the scene or broadphase.
 		for (const auto &entry : world.actors) {
 			if (entry.key->get_mode() > PS3DE::BODY_MODE_KINEMATIC) {
@@ -474,6 +624,16 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 					space->unlock();
 					retire(space);
 					ERR_FAIL_MSG("Rejected invalid PhysX state; scene will be rebuilt.");
+				}
+			}
+		}
+		// Mark the node before the next topology check. Never invoke scripts under the lock.
+		for (const auto &entry : world.links) {
+			if (entry.key->getConstraintFlags().isSet(PxConstraintFlag::eBROKEN)) {
+				auto *link = Object::cast_to<PhysXLink3D>(ObjectDB::get_instance(entry.value));
+				if (link && !link->broken) {
+					link->broken = true;
+					link->call_deferred(SNAME("emit_signal"), SNAME("broken"));
 				}
 			}
 		}
@@ -512,6 +672,9 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 		}
 		space->set_active_objects(moving);
 		space->unlock();
+		if (world.sampling) {
+			publish_frame(world, space, elapsed);
+		}
 	}
 
 public:
@@ -520,12 +683,22 @@ public:
 	void init() override {
 		GodotPhysicsServer3D::init();
 		trace = OS::get_singleton()->get_environment("REBOT_PHYSX_TRACE") == "1";
+#ifdef DEBUG_ENABLED
+		stream_frames = EngineDebugger::is_active() && bool(ProjectSettings::get_singleton()->get_setting("debug/physx/stream_frames", false));
+#endif
 		foundation = PxCreateFoundation(PX_PHYSICS_VERSION, allocator, errors);
 		if (foundation) {
 			sdk = PxCreatePhysics(PX_PHYSICS_VERSION, *foundation, PxTolerancesScale());
 		}
 		if (sdk) {
 			dispatcher = PxDefaultCpuDispatcherCreate(1);
+		}
+		PhysXLink3D::server_active = dispatcher != nullptr;
+		if (OS::get_singleton()->get_environment("REBOT_PHYSX_GPU") == "1") {
+			WARN_PRINT("PhysX GPU requested but CUDA dynamics are not linked in this CPU build. Using CPU simulation.");
+		}
+		if (trace || OS::get_singleton()->is_stdout_verbose()) {
+			print_line(dispatcher ? "REBOT_PHYSX_DEVICE active=CPU gpu_compiled=false" : "REBOT_PHYSX_DEVICE active=compatibility gpu_compiled=false");
 		}
 	}
 
@@ -541,7 +714,7 @@ public:
 			World *world = prepare(space);
 			if (!world) {
 				retire(space);
-				WARN_PRINT_ONCE("PhysX unsupported space or SDK unavailable; using GodotPhysics3D for this space.");
+				WARN_PRINT_ONCE("PhysX unsupported space or SDK unavailable; using GodotPhysics3D for this space. PhysXLink3D constraints are inactive.");
 				stepper->step(space, delta);
 			} else {
 				advance(*world, space, delta);
@@ -561,6 +734,7 @@ public:
 	}
 
 	void finish() override {
+		PhysXLink3D::server_active = false;
 		while (!worlds.is_empty()) {
 			retire(worlds.begin()->key);
 		}

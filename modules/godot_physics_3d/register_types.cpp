@@ -40,6 +40,7 @@
 
 #ifdef REBOT_PHYSX
 PhysicsServer3D *create_rebot_physx();
+void register_physx_links();
 #endif
 
 static PhysicsServer3D *_createGodotPhysics3DCallback() {
@@ -55,6 +56,11 @@ static PhysicsServer3D *_createGodotPhysics3DCallback() {
 }
 
 void initialize_godot_physics_3d_module(ModuleInitializationLevel p_level) {
+#ifdef REBOT_PHYSX
+	if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {
+		register_physx_links();
+	}
+#endif
 	if (p_level != MODULE_INITIALIZATION_LEVEL_SERVERS) {
 		return;
 	}
