@@ -23,6 +23,8 @@ struct RebotJoint {
 	float high[6] = {};
 	bool motor = false;
 	float speed = 0;
+	float break_force = 0;
+	float break_torque = 0;
 	float impulse = 0;
 	bool cone = false;
 	bool drive[6] = {};

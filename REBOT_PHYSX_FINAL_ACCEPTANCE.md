@@ -73,3 +73,17 @@ Unchanged: D03 (general breakability across inherited joints), D04 articulations
 | Scene-tree pause | NOT APPLICABLE | the controls hold the solver, not the tree; `get_tree().paused` is unchanged |
 
 Suite: `REBOT_PHYSX_OK backends=3 scenes=18`.
+
+## General breakability of inherited joints — D03
+
+`Joint3D` (all six inherited joint nodes: Pin, Hinge, Slider, ConeTwist, Generic6DOF and their PhysX mappings) gains `break_force` and `break_torque` (0 = unbreakable), `is_broken()`, `repair()` and a `broken` signal. The PhysX server reads the limits from the node through a RID registry, passes them to `PxJoint::setBreakForce`, drops a broken joint from the topology until `repair()` and raises the signal on the main loop after the step. Other servers ignore the limits and the node shows a configuration warning when they are set outside PhysX. C#: `Joint3D.BreakForce`, `BreakTorque`, `IsBroken()`, `Repair()`, event `Broken` (generated).
+
+| Check | Result | Evidence (`tests/physics/physx/joint_break.gd`) |
+|---|---|---|
+| Force break | PASS | PinJoint3D, 10 kg hanging (98 N) with `break_force = 50`: broken at tick 1, ball falls (`y < -1.2`, `vy < -0.5` by tick 30) |
+| Torque break | PASS | HingeJoint3D (Z axis) with `break_torque = 0.5`: intact until an off-axis torque impulse of 4 N·m·s at tick 30, broken the same tick |
+| Unlimited control | PASS | A second PinJoint3D without limits holds its 10 kg body at y = -1.0 for 120 ticks |
+| Repair | PASS | `repair()` + `break_force = 0` rebuilds the native joint; ball held at y = -1.0 at tick 120 |
+| Other servers | NOT APPLICABLE | GodotPhysics3D and Jolt keep the joint unbreakable (configuration warning, no behavior change) |
+
+Suite: `REBOT_PHYSX_OK backends=3 scenes=19`.

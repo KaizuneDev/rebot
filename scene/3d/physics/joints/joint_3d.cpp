@@ -30,6 +30,7 @@
 
 #include "joint_3d.h"
 
+#include "core/config/project_settings.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 
@@ -209,8 +210,42 @@ PackedStringArray Joint3D::get_configuration_warnings() const {
 	if (!warning.is_empty()) {
 		warnings.push_back(warning);
 	}
+	if ((break_force > 0 || break_torque > 0) && String(GLOBAL_GET("physics/3d/physics_engine")) != "PhysX 5 (Experimental)") {
+		warnings.push_back(RTR("Break limits are simulated by the PhysX 5 (Experimental) server only; other servers keep this joint unbreakable."));
+	}
 
 	return warnings;
+}
+
+void Joint3D::set_break_force(real_t p_force) {
+	ERR_FAIL_COND(!Math::is_finite(p_force) || p_force < 0);
+	break_force = p_force;
+	update_configuration_warnings();
+}
+
+real_t Joint3D::get_break_force() const {
+	return break_force;
+}
+
+void Joint3D::set_break_torque(real_t p_torque) {
+	ERR_FAIL_COND(!Math::is_finite(p_torque) || p_torque < 0);
+	break_torque = p_torque;
+	update_configuration_warnings();
+}
+
+real_t Joint3D::get_break_torque() const {
+	return break_torque;
+}
+
+void Joint3D::repair() {
+	broken = false;
+}
+
+void Joint3D::rebot_mark_broken() {
+	if (!broken) {
+		broken = true;
+		call_deferred(SNAME("emit_signal"), SNAME("broken"));
+	}
 }
 
 void Joint3D::_bind_methods() {
@@ -228,19 +263,32 @@ void Joint3D::_bind_methods() {
 
 	ClassDB::bind_method(D_METHOD("get_rid"), &Joint3D::get_rid);
 
+	ClassDB::bind_method(D_METHOD("set_break_force", "force"), &Joint3D::set_break_force);
+	ClassDB::bind_method(D_METHOD("get_break_force"), &Joint3D::get_break_force);
+	ClassDB::bind_method(D_METHOD("set_break_torque", "torque"), &Joint3D::set_break_torque);
+	ClassDB::bind_method(D_METHOD("get_break_torque"), &Joint3D::get_break_torque);
+	ClassDB::bind_method(D_METHOD("is_broken"), &Joint3D::is_broken);
+	ClassDB::bind_method(D_METHOD("repair"), &Joint3D::repair);
+
 	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "node_a", PROPERTY_HINT_NODE_PATH_VALID_TYPES, "PhysicsBody3D"), "set_node_a", "get_node_a");
 	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "node_b", PROPERTY_HINT_NODE_PATH_VALID_TYPES, "PhysicsBody3D"), "set_node_b", "get_node_b");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "solver_priority", PROPERTY_HINT_RANGE, "1,8,1"), "set_solver_priority", "get_solver_priority");
 
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "exclude_nodes_from_collision"), "set_exclude_nodes_from_collision", "get_exclude_nodes_from_collision");
+	ADD_GROUP("Break Limits", "break_");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "break_force", PROPERTY_HINT_RANGE, "0,100000,0.01,or_greater,suffix:N"), "set_break_force", "get_break_force");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "break_torque", PROPERTY_HINT_RANGE, "0,100000,0.01,or_greater,suffix:N\u22C5m"), "set_break_torque", "get_break_torque");
+	ADD_SIGNAL(MethodInfo("broken"));
 }
 
 Joint3D::Joint3D() {
 	set_notify_transform(true);
 	joint = PhysicsServer3D::get_singleton()->joint_create();
+	rebot_registry.insert(joint, this);
 }
 
 Joint3D::~Joint3D() {
+	rebot_registry.erase(joint);
 	ERR_FAIL_NULL(PhysicsServer3D::get_singleton());
 	PhysicsServer3D::get_singleton()->free_rid(joint);
 }

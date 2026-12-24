@@ -74,6 +74,7 @@ struct World final : PxSimulationEventCallback, PxSimulationFilterCallback {
 	LocalVector<PxJoint *> joints;
 	HashMap<GodotJoint3D *, PxJoint *> native_joints; // Scene joints, for gear and rack drift correction.
 	HashMap<PxJoint *, ObjectID> links;
+	HashMap<PxJoint *, RID> breakable; // Scene joints with break limits, by joint RID.
 	Array topology;
 	bool sampling = false;
 	Array samples;
@@ -401,10 +402,21 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 			}
 		}
 		for (auto *joint : joints) {
+			// Break limits live on the scene node; a broken joint stays out until repaired.
+			const Joint3D *node = Joint3D::rebot_find(joint->get_self());
+			if (node && node->is_broken()) {
+				continue;
+			}
 			RebotJoint plan;
 			if (!plan.read(joint, signature)) {
 				WARN_PRINT_ONCE("Unsupported PhysX joint configuration: using the native compatibility solver for the entire space.");
 				return nullptr;
+			}
+			if (node) {
+				plan.break_force = node->get_break_force();
+				plan.break_torque = node->get_break_torque();
+				signature.push_back(plan.break_force);
+				signature.push_back(plan.break_torque);
 			}
 			plans.push_back(plan);
 		}
@@ -505,6 +517,10 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 				return nullptr;
 			}
 			joint->setConstraintFlag(PxConstraintFlag::eCOLLISION_ENABLED, !plan.source->is_disabled_collisions_between_bodies());
+			if (plan.break_force > 0 || plan.break_torque > 0) {
+				joint->setBreakForce(plan.break_force > 0 ? plan.break_force : PX_MAX_F32, plan.break_torque > 0 ? plan.break_torque : PX_MAX_F32);
+				world->breakable.insert(joint, plan.source->get_self());
+			}
 			world->joints.push_back(joint);
 			world->native_joints.insert(plan.source, joint);
 			if (trace) {
@@ -730,6 +746,14 @@ class RebotPhysXServer final : public GodotPhysicsServer3D {
 			}
 		}
 		// Mark the node before the next topology check. Never invoke scripts under the lock.
+		for (const auto &entry : world.breakable) {
+			if (entry.key->getConstraintFlags().isSet(PxConstraintFlag::eBROKEN)) {
+				Joint3D *node = Joint3D::rebot_find(entry.value);
+				if (node) {
+					node->rebot_mark_broken();
+				}
+			}
+		}
 		for (const auto &entry : world.links) {
 			if (entry.key->getConstraintFlags().isSet(PxConstraintFlag::eBROKEN)) {
 				auto *link = Object::cast_to<PhysXLink3D>(ObjectDB::get_instance(entry.value));

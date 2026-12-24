@@ -48,6 +48,13 @@ class Joint3D : public Node3D {
 	String warning;
 	bool configured = false;
 
+	// Rebot: break limits, honored by the PhysX server (0 = unbreakable). The
+	// registry lets that server reach the node from a joint RID; main thread only.
+	real_t break_force = 0;
+	real_t break_torque = 0;
+	bool broken = false;
+	inline static HashMap<RID, Joint3D *> rebot_registry;
+
 protected:
 	void _disconnect_signals();
 	void _body_exit_tree();
@@ -75,6 +82,19 @@ public:
 
 	void set_exclude_nodes_from_collision(bool p_enable);
 	bool get_exclude_nodes_from_collision() const;
+
+	void set_break_force(real_t p_force);
+	real_t get_break_force() const;
+	void set_break_torque(real_t p_torque);
+	real_t get_break_torque() const;
+	bool is_broken() const { return broken; }
+	void repair();
+	// Called by the physics server after a step; emits `broken` on the main loop.
+	void rebot_mark_broken();
+	static Joint3D *rebot_find(RID p_joint) {
+		Joint3D **node = rebot_registry.getptr(p_joint);
+		return node ? *node : nullptr;
+	}
 
 	RID get_rid() const { return joint; }
 	Joint3D();
