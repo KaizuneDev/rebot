@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import io
 import json
 import re
 import zipfile
@@ -43,6 +44,25 @@ def nuget_info(name, version, cache):
     if license_element.get("type") == "expression":
         return {"licenses": [{"expression": label}]}
     return {"licenses": [{"license": {"name": "NuGet license file: " + label}}]}
+
+
+def pe_properties(data):
+    """PE header fields that identify a managed compilation without shipping its bytes.
+
+    Roslyn's deterministic builds derive the COFF TimeDateStamp from the
+    compilation hash, so two builds of the same inputs share it; a different
+    stamp means different inputs, an equal stamp with different bytes means
+    post-processing."""
+    if len(data) < 0x40 or data[:2] != b"MZ":
+        return []
+    offset = int.from_bytes(data[0x3C:0x40], "little")
+    if data[offset : offset + 4] != b"PE\0\0":
+        return []
+    stamp = int.from_bytes(data[offset + 8 : offset + 12], "little")
+    return [
+        {"name": "pe:timestamp", "value": f"0x{stamp:08x}"},
+        {"name": "pe:size", "value": str(len(data))},
+    ]
 
 
 def archive_inventory(folder, cache):
@@ -95,6 +115,21 @@ def archive_inventory(folder, cache):
                     "name": f"{name}/{entry}",
                     "hashes": [{"alg": "SHA-256", "content": fingerprint}],
                 })
+                if entry.endswith((".nupkg", ".snupkg")):
+                    # Nested members let an A/B comparison name the file inside a package that moved.
+                    with zipfile.ZipFile(io.BytesIO(package.read(entry))) as nested:
+                        for inner in sorted(nested.namelist()):
+                            if inner.startswith(("/", "\\")) or "\\" in inner or ".." in Path(inner).parts:
+                                raise ValueError(f"Invalid nested path: {entry}/{inner}")
+                            blob = nested.read(inner)
+                            record = {
+                                "type": "file",
+                                "name": f"{name}/{entry}/{inner}",
+                                "hashes": [{"alg": "SHA-256", "content": hashlib.sha256(blob).hexdigest()}],
+                            }
+                            if inner.endswith(".dll"):
+                                record["properties"] = pe_properties(blob)
+                            components.append(record)
                 if entry.endswith(".deps.json"):
                     for key, dep in json.loads(package.read(entry))["libraries"].items():
                         component, version = key.rsplit("/", 1)
