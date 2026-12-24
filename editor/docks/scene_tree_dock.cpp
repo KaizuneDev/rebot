@@ -1751,6 +1751,14 @@ void SceneTreeDock::_notification(int p_what) {
 			button_2d->set_button_icon(get_editor_theme_icon(SNAME("Node2D")));
 			button_2d->connect(SceneStringName(pressed), callable_mp(this, &SceneTreeDock::_tool_selected).bind(TOOL_CREATE_2D_SCENE, false));
 
+#ifndef _3D_DISABLED
+			Button *entity = memnew(Button);
+			entity->set_name("CreateGameObject");
+			entity->set_text(TTRC("GameObject Scene"));
+			entity->set_button_icon(get_editor_theme_icon(SNAME("Node3D")));
+			beginner_node_shortcuts->add_child(entity);
+			entity->connect(SceneStringName(pressed), callable_mp(this, &SceneTreeDock::_favorite_root_selected).bind(String("GameObject3D")));
+#endif
 			button_3d = memnew(Button);
 			beginner_node_shortcuts->add_child(button_3d);
 			button_3d->set_text(TTRC("3D Scene"));
@@ -5037,12 +5045,22 @@ void SceneTreeDock::_feature_profile_changed() {
 		bool profile_allow_3d = !profile->is_feature_disabled(EditorFeatureProfile::FEATURE_3D);
 
 		button_3d->set_visible(profile_allow_3d);
+#ifndef _3D_DISABLED
+		if (Button *entity = Object::cast_to<Button>(beginner_node_shortcuts->get_node_or_null(NodePath("CreateGameObject")))) {
+			entity->set_visible(profile_allow_3d);
+		}
+#endif
 		button_add->set_visible(profile_allow_editing);
 		button_instance->set_visible(profile_allow_editing);
 		scene_tree->set_can_rename(profile_allow_editing);
 
 	} else {
 		button_3d->set_visible(true);
+#ifndef _3D_DISABLED
+		if (Button *entity = Object::cast_to<Button>(beginner_node_shortcuts->get_node_or_null(NodePath("CreateGameObject")))) {
+			entity->set_visible(true);
+		}
+#endif
 		button_add->set_visible(true);
 		button_instance->set_visible(true);
 		scene_tree->set_can_rename(true);

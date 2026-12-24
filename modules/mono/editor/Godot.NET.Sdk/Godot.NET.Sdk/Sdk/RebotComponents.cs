@@ -42,6 +42,7 @@ namespace RebotEngine
         private bool _enabled = true;
         private bool _awakened;
         private bool _entered;
+        private bool _hostDisabled;
         private bool _active;
         private bool _started;
         private bool _destroyed;
@@ -92,6 +93,14 @@ namespace RebotEngine
                 Awake();
             }
 
+            _hostDisabled = false;
+            for (Node current = this; current != null; current = current.GetParent())
+            {
+                if (current.ProcessMode == ProcessModeEnum.Inherit)
+                    continue;
+                _hostDisabled = current.ProcessMode == ProcessModeEnum.Disabled;
+                break;
+            }
             _entered = true;
             RefreshActivation();
         }
@@ -111,6 +120,12 @@ namespace RebotEngine
 
         public sealed override void _Notification(int what)
         {
+            if (what == NotificationDisabled || what == NotificationEnabled)
+            {
+                _hostDisabled = what == NotificationDisabled;
+                RefreshActivation();
+                return;
+            }
             if (what != NotificationPredelete || _destroyed)
                 return;
 
@@ -129,7 +144,7 @@ namespace RebotEngine
 
         private void RefreshActivation()
         {
-            bool next = _entered && _enabled && !_destroyed && !IsQueuedForDeletion();
+            bool next = _entered && !_hostDisabled && _enabled && !_destroyed && !IsQueuedForDeletion();
             if (next == _active)
                 return;
 

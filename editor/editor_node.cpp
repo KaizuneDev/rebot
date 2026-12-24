@@ -112,6 +112,9 @@
 #include "editor/import/resource_importer_wav.h"
 #include "editor/inspector/editor_context_menu_plugin.h"
 #include "editor/inspector/editor_inspector.h"
+#ifndef _3D_DISABLED
+#include "editor/inspector/game_object_inspector.h"
+#endif
 #include "editor/inspector/editor_preview_plugins.h"
 #include "editor/inspector/editor_properties.h"
 #include "editor/inspector/editor_property_name_processor.h"
@@ -8880,6 +8883,11 @@ EditorNode::EditorNode() {
 		Ref<EditorInspectorDefaultPlugin> eidp;
 		eidp.instantiate();
 		EditorInspector::add_inspector_plugin(eidp);
+#ifndef _3D_DISABLED
+		Ref<GameObjectInspector> entities;
+		entities.instantiate();
+		EditorInspector::add_inspector_plugin(entities);
+#endif
 
 		Ref<EditorInspectorRootMotionPlugin> rmp;
 		rmp.instantiate();
