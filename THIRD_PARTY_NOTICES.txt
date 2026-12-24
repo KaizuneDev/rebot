@@ -527,3 +527,8 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+For the Windows editor also retain all original notice files in the
+managed-notices directory. These include the notices for JetBrains.Lifetimes,
+JetBrains.RdFramework, Roslyn, Newtonsoft.Json and Visual Studio SolutionPersistence.
+The optional Visual Studio automation components are not distributed here.

@@ -8,6 +8,7 @@ import zipfile
 from pathlib import Path
 from xml.etree import ElementTree
 
+from package_rebot_preview import MANAGED_NOTICES, restricted_editor_file
 from rebot_manifest import ROOT, VERSION, digest, indexed_sources, inventory
 
 PIN = "176bc52d9605cedf79a5631ca42a42716f5f6d9d"
@@ -66,6 +67,10 @@ def archive_inventory(folder, cache):
                 raise ValueError(f"Missing notices or duplicate names: {name}")
             if PIN.encode() not in package.read("THIRD_PARTY_NOTICES.txt"):
                 raise ValueError("Missing pinned PhysX notice")
+            if name.startswith("Rebot-Editor-"):
+                for key, expected_hash in MANAGED_NOTICES.items():
+                    if hashlib.sha256(package.read("managed-notices/" + key)).hexdigest() != expected_hash:
+                        raise ValueError(f"Editor notice mismatch: {key}")
             if "Relay-" in name:
                 for item in ("dotnet-notices/LICENSE.TXT", "dotnet-notices/THIRD-PARTY-NOTICES.TXT"):
                     if not package.read(item).strip():
@@ -74,6 +79,8 @@ def archive_inventory(folder, cache):
                 item = Path(entry)
                 if entry.startswith(("/", "\\")) or "\\" in entry or ".." in item.parts or ":" in entry:
                     raise ValueError(f"Invalid archive path: {entry}")
+                if restricted_editor_file(item.name):
+                    raise ValueError(f"Restricted Visual Studio automation component: {entry}")
                 if item.name.lower().startswith((
                     "physxgpu",
                     "freeglut",
@@ -91,6 +98,8 @@ def archive_inventory(folder, cache):
                 if entry.endswith(".deps.json"):
                     for key, dep in json.loads(package.read(entry))["libraries"].items():
                         component, version = key.rsplit("/", 1)
+                        if component.casefold() in {"envdte", "microsoft.visualstudio.interop"}:
+                            raise ValueError(f"Unresolved interop reference in {entry}: {component}")
                         record = {"type": "library", "name": component, "version": version}
                         if dep["type"] == "package":
                             record["purl"] = f"pkg:nuget/{component}@{version}"

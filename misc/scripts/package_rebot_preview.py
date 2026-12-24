@@ -15,6 +15,25 @@ VERSION = ElementTree.parse(ROOT / "examples/relay/Relay.csproj").getroot().attr
 PACKAGES = ("Rebot.SDK", "Rebot.Generators", "Rebot.Engine", "Rebot.Editor")
 
 
+MANAGED_NOTICES = {
+    "jetbrains.lifetimes/2024.3.0/THIRD-PARTY-NOTICES.TXT": "f71aa1af8eba69cc194a93a4ebc3e574b16877068fa1d28d4e3651145d436a67",
+    "jetbrains.rdframework/2024.3.0/THIRD-PARTY-NOTICES.TXT": "f71aa1af8eba69cc194a93a4ebc3e574b16877068fa1d28d4e3651145d436a67",
+    "microsoft.codeanalysis.common/4.11.0/ThirdPartyNotices.rtf": "ef4678850e7e3aaf9297f07e5c4060d477854e545ccf8e2ef8452d65a7b2efaf",
+    "microsoft.codeanalysis.csharp/4.11.0/ThirdPartyNotices.rtf": "ef4678850e7e3aaf9297f07e5c4060d477854e545ccf8e2ef8452d65a7b2efaf",
+    "microsoft.visualstudio.solutionpersistence/1.0.52/NOTICE": "2d56342544395b1cc4bb98192a439031362265125a68b8062942383b8df4309a",
+    "newtonsoft.json/13.0.1/LICENSE.md": "b98a397897ff55f76cddc380041507a95a896b2946e0188703bf0496793d6516",
+}
+
+
+def restricted_editor_file(name: str) -> bool:
+    # The optional Visual Studio automation bridge alone uses these interop
+    # assemblies. The package EULAs do not provide a general redistribution grant.
+    return name.casefold().startswith("godottools.openvisualstudio.") or name.casefold() in {
+        "envdte.dll",
+        "microsoft.visualstudio.interop.dll",
+    }
+
+
 def relative_files(folder):
     return [path for path in folder.rglob("*") if path.is_file()]
 
@@ -40,7 +59,7 @@ def archive(destination, members):
                     raise ValueError(f"Archive input mismatch: {name}")
 
 
-def package(export, runtime_notices, output):
+def package(export, runtime_notices, output, tools_cache):
     generated = ElementTree.parse(ROOT / "modules/mono/SdkPackageVersions.props").findtext(".//RebotPackageVersion")
     if generated != VERSION:
         raise ValueError("Relay SDK pin and built SDK version disagree")
@@ -73,6 +92,11 @@ def package(export, runtime_notices, output):
     )
     editor = {name: ROOT / name for name in sources if name}
     editor.update(licenses)
+    for key, expected in MANAGED_NOTICES.items():
+        original = tools_cache / key
+        if original.is_symlink() or hashlib.sha256(original.read_bytes()).hexdigest() != expected:
+            raise ValueError(f"Review changed notice before packaging: {key}")
+        editor["managed-notices/" + key] = original
     # Carry the Windows template separately; never bundle the local editor data directory.
     templates = dict(licenses)
     for target in ("editor", "template_release"):
@@ -82,6 +106,8 @@ def package(export, runtime_notices, output):
             if target == "template_release":
                 templates["bin/" + name] = BIN / name
     for path in relative_files(BIN / "GodotSharp"):
+        if restricted_editor_file(path.name):
+            continue
         if path.suffix in (".dll", ".exe", ".xml", ".json"):
             editor[path.relative_to(ROOT).as_posix()] = path
     feed = BIN / "GodotSharp/Tools/nupkgs"
@@ -122,5 +148,8 @@ if __name__ == "__main__":
         "runtime_notices", type=Path, help="Matching Microsoft.NETCore.App.Runtime.win-x64 NuGet directory"
     )
     parser.add_argument("destination", type=Path, help="New private staging directory")
+    parser.add_argument("--tools-cache", type=Path, default=Path.home() / ".nuget/packages")
     args = parser.parse_args()
-    package(args.export.resolve(strict=True), args.runtime_notices.resolve(strict=True), args.destination)
+    package(
+        args.export.resolve(strict=True), args.runtime_notices.resolve(strict=True), args.destination, args.tools_cache
+    )

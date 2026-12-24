@@ -256,6 +256,9 @@ namespace GodotTools
                 }
                 case ExternalEditorId.VisualStudio:
                 {
+                    if (!HasVisualStudioBridge())
+                        return Error.Unavailable;
+
                     string scriptPath = ProjectSettings.GlobalizePath(script.ResourcePath);
 
                     var args = new List<string>
@@ -420,9 +423,20 @@ namespace GodotTools
         }
 
         [UsedImplicitly]
+        // Packaged builds omit the optional automation bridge and its interop
+        // dependencies. Leave existing preferences intact on profile upgrades.
+        private static bool HasVisualStudioBridge()
+        {
+            string tools = GodotSharpDirs.DataEditorToolsDir;
+            return File.Exists(Path.Combine(tools, "GodotTools.OpenVisualStudio.dll")) &&
+                File.Exists(Path.Combine(tools, "envdte.dll")) &&
+                File.Exists(Path.Combine(tools, "Microsoft.VisualStudio.Interop.dll"));
+        }
+
         public bool OverridesExternalEditor()
         {
-            return _editorSettings.GetSetting(Settings.ExternalEditor).As<ExternalEditorId>() != ExternalEditorId.None;
+            var editor = _editorSettings.GetSetting(Settings.ExternalEditor).As<ExternalEditorId>();
+            return editor != ExternalEditorId.None && (editor != ExternalEditorId.VisualStudio || HasVisualStudioBridge());
         }
 
         public override bool _Build()
@@ -561,8 +575,9 @@ namespace GodotTools
 
             if (OS.IsWindows)
             {
-                settingsHintStr += $",Visual Studio:{(int)ExternalEditorId.VisualStudio}" +
-                                   $",MonoDevelop:{(int)ExternalEditorId.MonoDevelop}" +
+                if (HasVisualStudioBridge())
+                    settingsHintStr += $",Visual Studio:{(int)ExternalEditorId.VisualStudio}";
+                settingsHintStr += $",MonoDevelop:{(int)ExternalEditorId.MonoDevelop}" +
                                    $",Visual Studio Code and VSCodium:{(int)ExternalEditorId.VsCode}" +
                                    $",JetBrains Rider:{(int)ExternalEditorId.Rider}" +
                                    $",JetBrains Fleet:{(int)ExternalEditorId.Fleet}" +
