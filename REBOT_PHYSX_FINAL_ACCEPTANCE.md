@@ -28,3 +28,33 @@ Tested the working tree committed as `afa47cc6286c12009f713807c2a66a029a20b29c`.
 ## GameObject build regression
 
 PASS for the unchanged 16-fixture Windows suite: REBOT_PHYSX_OK backends=3 scenes=16. CCD at 30/60/120 Hz: respectively 338519, 415857 and 274153 microseconds of fixture wall time, 128/128 shots contacting per rate, zero nonfinite and tunnel counts. Not evidence for unimplemented constraints or GPU dynamics. No physics backend change in this checkpoint.
+
+## Gear and rack-and-pinion couplings — Windows x64, `e8fb472e3f10297703770d73baecc1e6db35e2a7`
+
+Built with `REBOT_PHYSX=1`, PhysX 5.7.0 (`176bc52d9605cedf79a5631ca42a42716f5f6d9d`), MSVC 14.5, editor target in 3 min 08 s incremental. `python tests/physics/physx/verify.py bin/godot.windows.editor.x86_64.mono.console.exe` printed `REBOT_PHYSX_OK backends=3 scenes=17` (exit 0, log `bin/object-qa-_qmf1dj2/gear-physics.log`, gitignored).
+
+New fixture `tests/physics/physx/gear_link.gd`, run on the PhysX server only, trace output:
+
+```
+REBOT_JOINT type=PxRevoluteJoint        (hinge A, native motor 4 rad/s)
+REBOT_JOINT type=PxRevoluteJoint        (hinge B)
+REBOT_LINK type=PxGearJoint
+REBOT_GEAR omega_a=-3.99999976158142 omega_b=7.99993515014648 ratio=2.0
+REBOT_JOINT type=PxRevoluteJoint        (pinion, native motor 2*pi rad/s)
+REBOT_JOINT type=PxPrismaticJoint       (rack slider, limits +/-5)
+REBOT_LINK type=PxRackAndPinionJoint
+REBOT_RACK omega=-6.28318452835083 rack=(-0.999993, 0.0, 0.0) ratio=6.28318530717959
+REBOT_COUPLING_OK
+```
+
+| Item | Result | Evidence |
+|---|---|---|
+| D01 gear constraint | PASS (CPU) | SDK row `ratio * omega_a + omega_b = 0` holds to 0.1 % after 90 ticks at 60 Hz with hinge drift correction (`setHinges`) active; scene saved and reloaded before simulation |
+| D02 rack and pinion | PASS (CPU) | Rack speed 0.999993 u/s for pinion 2*pi rad/s and ratio 2*pi (`setData` formula `2*pi*rack_teeth/(rack_length*pinion_teeth)` with 20 teeth, 2 units, 10 teeth); drift correction from the native revolute and prismatic joints |
+| Backward compatibility | PASS | A hand-written `[node type="PhysXLink3D"] fixed = true` file loads as `MODE_FIXED`, `fixed` reads true, `break_torque` kept; saving writes `mode = 1` and no `fixed =` line; `link_roundtrip.gd` (sets `cable.fixed = true`) unchanged and passing |
+| Misconfiguration | PASS (by design) | A coupled joint that is not a HingeJoint3D/SliderJoint3D of the linked body, collapses to a fixed joint, or a zero ratio leaves the link inactive with one warning; verify.py fails any fixture that prints a warning |
+| Breakability of couplings | NOT TESTED | `break_force`/`break_torque` are applied to gear and rack joints through `PxJoint::setBreakForce` but no fixture breaks one |
+| Articulation-joint couplings | NOT APPLICABLE | The SDK accepts `PxArticulationJointReducedCoordinate` hinges; REBOT has no articulations (D04 unchanged) |
+| C# surface | PASS (generated) | `PhysXLink3D.Mode` (`ModeEnum`), `JointA`, `JointB`, `Ratio`, `Fixed` present in regenerated `GodotSharp`; managed lifecycle suite `run.py` exit 0 with the regenerated assemblies |
+
+Unchanged: D03 (general breakability across inherited joints), D04 articulations, D05 GPU, D06 PVD/OmniPVD, D08 stepping controls, D12 independent 2D clock remain FAIL/BLOCKED exactly as listed in `REBOT_ENGINE_1_0_COMPLETE_ENGINEERING_REPORT.md`.

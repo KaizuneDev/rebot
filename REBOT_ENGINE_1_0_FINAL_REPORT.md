@@ -50,3 +50,7 @@ Verified remote push; see REBOT_NVIDIA_PHYSX_ADVANCED_INTEGRATION.md. Historical
 ## GameObject development gate — 74330a64be2c5b6d6e72f1f7bdc76862a4f51198
 
 Local Windows native editor, template, managed and scene fixtures PASS. Mandatory release decision BLOCKED. No master merge or release. See REBOT_ENGINE_1_0_COMPLETE_ENGINEERING_REPORT.md for scope, caveats, measurements, architecture decisions and matrix. Earlier binary counts refer only to prior private snapshots.
+
+## Addendum — gear/rack couplings and reproducibility fixes (2026-12-24)
+
+Commits `e8fb472e3f10297703770d73baecc1e6db35e2a7` and `4400ae66831dbeac261a137cef375a52280dea25` on `feature/production-tools`. D01 and D02 move to PASS on Windows CPU with `tests/physics/physx/gear_link.gd` (suite now 17 fixtures). The ten reproducibility differences of every hosted comparison since 51552154949 are explained and fixed at their source (NuGet member timestamps; random `unique_id`s assigned to Relay scene nodes on export repack); locally two managed builds and two isolated exports are byte-identical. The hosted gate L15 stays FAIL until a run at or after `4400ae6683` confirms it. Architecture classification for the clean-engine directive: `docs/reports/REBOT_CLEAN_ARCHITECTURE_AUDIT.md`. Release decision unchanged: BLOCKED.

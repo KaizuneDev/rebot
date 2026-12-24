@@ -79,3 +79,17 @@ Local editor feed ZIP entries use wall-clock dates (e.g. 2026-12-24 11:28:12 on 
 ## GameObject checkpoint
 
 A/B requested on hosted run 51570645108; comparison BLOCKED pending both. Local editor and template are different targets in the same working tree, not an independent reproduction. No new claim about prior 18 differing occurrences. Last confirmed comparison remains FAIL.
+
+## Root causes of the ten member differences — fixed at `4400ae66831dbeac261a137cef375a52280dea25`
+
+Hosted run 51570645108 (source `74330a64be`) ended like the three runs before it: `compare-unsigned` FAIL, ten differing member occurrences, all managed packaging — `Rebot.Editor/Engine/Generators/SDK.1.0.0-dev.8.nupkg` inside both `Rebot-Editor-win64` and `Rebot-SDK` archives, `Relay.deps.json` and `Relay.pck` inside `Rebot-Relay-win64`. Native binaries matched. Causes were isolated on this machine, each with a byte-level diff, and fixed at the origin:
+
+| Member | Cause | Where | Fix | Local verification |
+|---|---|---|---|---|
+| `*.nupkg` (4, in 2 archives) | NuGet stamps every zip member with the pack time (`.rels`, `.nuspec`, `psmdcp`, `[Content_Types].xml`) or the source file mtime (`LICENSE.txt`, `README.md`, `.dll`, `.xml`); contents, order and compression were identical (same CRC-32 per member) | `modules/mono/build_scripts/build_assemblies.py` | `normalize_packages`: after the three solutions build, rewrite only the DOS time/date fields of each local and central header to `SOURCE_DATE_EPOCH` (2 s resolution, UTC), host byte and external attributes to 0, compressed streams untouched | Two consecutive managed builds: 8/8 packages byte-identical (`Rebot.SDK` `f40a0fbd…`, `Rebot.Engine` `56e9daec…`, `Rebot.Editor` `1f588308…`, `Rebot.Generators` `cfa7f069…`) |
+| `Relay.deps.json` | Records the SHA-512 of each restored package, so it followed the nupkg bytes | consumer | Fixed by the row above; the restore must come from the normalized feed (a package root that already holds the old bytes keeps the old hash, so the QA clears `rebot.*` from it) | `rebot_export_twice.py`: identical in both exports |
+| `Relay.pck` | 3 of 31 pack entries differed: the exported `.scn` of `Relay.tscn`, `SignalRun.tscn`, `BenchmarkLab.tscn`. Byte diff: only the `node_ids` array (7 × 4 bytes for SignalRun). `editor/export/editor_export_platform.cpp` repacks every scene (`s->pack(node)`); `scene/resources/packed_scene.cpp` `_parse_node` draws a random id from `ResourceUID::create_id()` for every node without one; the Relay scenes carried no `unique_id` | scene sources | `misc/scripts/rebot_scene_ids.py assign` wrote a deterministic id (SHA-256 of scene path, node name, parent) into each of the 34 `[node …]` headers; `check` mode in the ledger job fails on any example or test scene without ids | `rebot_export_twice.py`: two isolated exports, separate package roots, 194 player files, 0 differences (`bin/object-qa-_qmf1dj2/export-twice.json`) |
+
+Rejected approach, recorded so it is not retried: recompressing nupkg members with Python's `zipfile` produced identical CRCs but different streams between the bundled Python 3.13 (zlib 1.3.1) and the repository `.venv` Python 3.14 (zlib-ng). Patching headers in place avoids any dependence on the deflate implementation.
+
+Intentional nondeterminism that remains: none known for the compared archives. Status of the hosted comparison stays FAIL until a run at or after `4400ae6683` completes with `compare-unsigned` success; this section is local evidence only.

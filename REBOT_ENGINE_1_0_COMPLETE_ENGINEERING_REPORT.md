@@ -42,7 +42,7 @@ PASS means only the test scope in the row. Partial feature sets requiring additi
 | L12 | Exhaustive cleanup | NOT TESTED | scene/main/node.cpp; T1 invalidation only | Need allocation instrumented reload soak |
 | L13 | Cross-platform | BLOCKED | .github/workflows/rebot-validation.yml, run 51570645108 | No completed full platform matrix |
 | L14 | Licenses | BLOCKED | REBOT_RELEASE_SBOM.spdx.json and T4, 462 files, 4 archives CRC and hashes checked | Release scan refused unapproved digests |
-| L15 | Reproducibility | FAIL | misc/scripts/rebot_compare.py; last reviewed comparison had ten changed member occurrences | New independent comparison outstanding |
+| L15 | Reproducibility | FAIL (hosted); local two-build PASS | misc/scripts/rebot_compare.py: run 51570645108 still had ten changed member occurrences; root causes fixed at 4400ae6683 (NuGet timestamps, random scene node ids); `rebot_export_twice.py` 194/194 identical, 8/8 nupkgs identical across two managed builds | Hosted A/B at or after 4400ae6683 must report compare-unsigned success |
 | L16 | Security and dependencies | BLOCKED | T4 449 structural records; staged-diff secret pattern check | No full vulnerability audit, trusted signature or approval |
 | B01 | Replacement hierarchy/editor | FAIL | SceneTreeDock extended, not replaced | Approval and full functionality required |
 | F01 | Prefab apply/revert | FAIL | PackedScene wrapper, T1 collision refusal and byte preservation | Not a full override editor |
@@ -58,8 +58,8 @@ Pin unchanged: NVIDIA PhysX 5.7.0 `176bc52d9605cedf79a5631ca42a42716f5f6d9d`. CP
 
 | ID | Requirement | Status | Evidence / gap |
 |---|---|---|---|
-| D01 | Gear | FAIL | No constraint mapping |
-| D02 | Rack and pinion | FAIL | No referenced-pair mapping |
+| D01 | Gear | PASS (CPU, Windows) | `PhysXLink3D` MODE_GEAR -> PxGearJoint with hinge drift correction; `gear_link.gd` ratio 2 measured within 0.1 % |
+| D02 | Rack and pinion | PASS (CPU, Windows) | MODE_RACK_AND_PINION -> PxRackAndPinionJoint over native revolute + prismatic; rack speed 0.999993 u/s for 2*pi rad/s |
 | D03 | General breakability | FAIL | T2 fixed and distance only |
 | D04 | Reduced-coordinate articulations | FAIL | No owned articulation graph |
 | D05 | GPU PhysX | BLOCKED | Static CPU build only, not Vulkan visibility |
@@ -72,5 +72,16 @@ Pin unchanged: NVIDIA PhysX 5.7.0 `176bc52d9605cedf79a5631ca42a42716f5f6d9d`. CP
 | D12 | Independent 2D clock | FAIL | Separate simulation servers share clock |
 | D13 | Exhaustive leaks | NOT TESTED | L12 |
 | D14 | Platform PhysX | BLOCKED | Windows MSVC only |
-| D15 | Byte identity | FAIL | L15 |
+| D15 | Byte identity | FAIL (hosted); local PASS | L15: causes fixed, hosted confirmation outstanding |
 | D16 | Authorization and signing | BLOCKED | L14, L16 |
+
+## Session of 2026-12-24 (afternoon) — initial `c43207308ddefee429cc2a39ae682c91784958fd`
+
+Environment: Windows 11, Intel i7-13620H, RTX 4060 Laptop, MSVC 14.5, Windows SDK 10.0.28000.0, .NET SDK 11.0.101, Python 3.14.11 (`.venv`), SCons 4.11.1, PhysX 5.7.0 static libraries from `misc/scripts/build_physx.ps1`. Execution environment: Vector shell/python on this machine (file edits, scons builds, headless editor runs, git); no Linux or macOS host, no CMake (the engine builds with SCons), no second agent.
+
+| Commit | Content | Local evidence |
+|---|---|---|
+| `e8fb472e3f10297703770d73baecc1e6db35e2a7` | Gear and rack-and-pinion couplings on `PhysXLink3D`, fixture, `fixed` alias kept | `verify.py` 17/17 fixtures, `run.py` exit 0 with regenerated C# glue |
+| `4400ae66831dbeac261a137cef375a52280dea25` | Deterministic nupkg headers, persisted scene node ids, two-export comparison script, ledger check | 8/8 packages identical across two managed builds; 194/194 export members identical |
+
+Decisions not taken (owner): see `docs/reports/REBOT_CLEAN_ARCHITECTURE_AUDIT.md` section 6 (identity links and `short_name`, Direct3D 12 dependencies, Box2D, default GameObject root, any `rebot::` Core rewrite). The requested `docs/architecture/REBOT_CORE_ARCHITECTURE.md` and `docs/reports/REBOT_CORE_REBUILD_REPORT.md` are deliberately not written: no Core was rebuilt, and a report of a rebuild that did not happen would be the kind of claim this matrix exists to prevent. Decision remains BLOCKED; no tag, release candidate or `master` change.

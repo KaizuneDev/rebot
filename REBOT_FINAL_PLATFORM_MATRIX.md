@@ -22,3 +22,17 @@ Linux baseline job 159027726243 failed at project_hub.cpp:159/310/315/348 and hu
 ## GameObject build — 74330a64be2c5b6d6e72f1f7bdc76862a4f51198
 
 Windows x64 local PASS for editor, template_release, generated glue, managed assemblies, scene tests and Relay standalone startup on the development PC. [Hosted workflow 51570645108](https://github.com/KaizuneDev/rebot/actions/runs/51570645108) snapshot: source ledger 159388269799 PASS; Windows A 159388430835 / B 159388430751 and Ubuntu 159388430862 running; macOS ARM 159388430759 and Intel 159388430704 queued. Hosted release gates BLOCKED until results verified. The managed GameObject suite is now a required step of both Windows jobs. No Apple or Linux runtime support inferred.
+
+## Hosted run 51570645108 — source `74330a64be`, completed 2026-12-24T11:29:36Z
+
+| Job | Runner | Conclusion | Evidence |
+|---|---|---|---|
+| ledger | ubuntu-24.04 | success | job 159388269799 |
+| windows-physics (A) | windows-2025-vs2026 | success | job 159388430835 (editor + template, managed build, `run.py`, `verify.py`, Relay export, packages) |
+| windows-physics (B) | windows-2025-vs2026 | success | job 159388430751 |
+| desktop-smoke ubuntu-24.04 x86_64 | ubuntu-24.04 | success | job 159388430862 (Linux editor build + Relay verification) |
+| desktop-smoke macos-15 arm64 | macos-15 | cancelled | job 159388430759: "The job was not acquired by Runner of type hosted even after multiple attempts" |
+| desktop-smoke macos-15-intel x86_64 | macos-15-intel | cancelled | job 159388430704: same runner-acquisition failure |
+| compare-unsigned | ubuntu-24.04 | failure | job 159404669851: 10 member differences (root causes and fixes in `REBOT_NATIVE_BUILD_COMPARISON.md`) |
+
+Runs 51571063865 (`c43207308d`, documentation only) show the same pattern. macOS remains NOT TESTED: no macOS job has executed in any run of this branch; this is runner capacity, not a build failure, and it is not evidence either way. Windows x64 and Linux x86-64 builds PASS at `74330a64be`; the gear/rack and reproducibility commits (`e8fb472e3f`, `4400ae6683`) have not been through the hosted matrix yet at the time of writing.
