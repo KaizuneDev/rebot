@@ -42,7 +42,7 @@ PASS means only the test scope in the row. Partial feature sets requiring additi
 | L12 | Exhaustive cleanup | NOT TESTED | scene/main/node.cpp; T1 invalidation only | Need allocation instrumented reload soak |
 | L13 | Cross-platform | BLOCKED | .github/workflows/rebot-validation.yml, run 51570645108 | No completed full platform matrix |
 | L14 | Licenses | BLOCKED | REBOT_RELEASE_SBOM.spdx.json and T4, 462 files, 4 archives CRC and hashes checked | Release scan refused unapproved digests |
-| L15 | Reproducibility | FAIL (hosted); local two-build PASS | misc/scripts/rebot_compare.py: run 51570645108 still had ten changed member occurrences; root causes fixed at 4400ae6683 (NuGet timestamps, random scene node ids); `rebot_export_twice.py` 194/194 identical, 8/8 nupkgs identical across two managed builds | Hosted A/B at or after 4400ae6683 must report compare-unsigned success |
+| L15 | Reproducibility | PASS (Windows, hosted) | Run 51595246033 at 835a726271: two independent windows-2025-vs2026 replicas, 4/4 archives and 463/463 members identical (compare-unsigned job 159491422866, 0 differences); causes fixed at 4400ae6683 and 835a726271 | Linux/macOS archives are not produced, so byte identity is attested for the Windows set only |
 | L16 | Security and dependencies | BLOCKED | T4 449 structural records; staged-diff secret pattern check | No full vulnerability audit, trusted signature or approval |
 | B01 | Replacement hierarchy/editor | FAIL | SceneTreeDock extended, not replaced | Approval and full functionality required |
 | F01 | Prefab apply/revert | FAIL | PackedScene wrapper, T1 collision refusal and byte preservation | Not a full override editor |
@@ -72,7 +72,7 @@ Pin unchanged: NVIDIA PhysX 5.7.0 `176bc52d9605cedf79a5631ca42a42716f5f6d9d`. CP
 | D12 | Independent 2D clock | FAIL | Separate simulation servers share clock |
 | D13 | Exhaustive leaks | NOT TESTED | L12 |
 | D14 | Platform PhysX | BLOCKED | Windows MSVC only |
-| D15 | Byte identity | FAIL (hosted); local PASS | L15: causes fixed, hosted confirmation outstanding |
+| D15 | Byte identity | PASS (Windows, hosted) | L15, run 51595246033 |
 | D16 | Authorization and signing | BLOCKED | L14, L16 |
 
 ## Session of 2026-12-24 (afternoon) — initial `c43207308ddefee429cc2a39ae682c91784958fd`
@@ -85,3 +85,15 @@ Environment: Windows 11, Intel i7-13620H, RTX 4060 Laptop, MSVC 14.5, Windows SD
 | `4400ae66831dbeac261a137cef375a52280dea25` | Deterministic nupkg headers, persisted scene node ids, two-export comparison script, ledger check | 8/8 packages identical across two managed builds; 194/194 export members identical |
 
 Decisions not taken (owner): see `docs/reports/REBOT_CLEAN_ARCHITECTURE_AUDIT.md` section 6 (identity links and `short_name`, Direct3D 12 dependencies, Box2D, default GameObject root, any `rebot::` Core rewrite). The requested `docs/architecture/REBOT_CORE_ARCHITECTURE.md` and `docs/reports/REBOT_CORE_REBUILD_REPORT.md` are deliberately not written: no Core was rebuilt, and a report of a rebuild that did not happen would be the kind of claim this matrix exists to prevent. Decision remains BLOCKED; no tag, release candidate or `master` change.
+
+### Commits of this session after the first three
+
+| Commit | Content | Evidence |
+|---|---|---|
+| `a4f7479be9` | Architecture audit and report updates | `docs/reports/REBOT_CLEAN_ARCHITECTURE_AUDIT.md` |
+| `b24aec39aa` | D08 solver hold / single step / speed, debugger channel, dock controls | `stepping.gd` dv = -4.8999947 for -4.9 expected; `REBOT_PHYSICS_DOCK_OK controls=3` |
+| `66e90451b0` | D03 break limits on every inherited `Joint3D` | `joint_break.gd` force, torque, control, repair; suite 19 fixtures |
+| `2711cb2bb1` | Nested package members and PE stamps in the release SBOM | 523 components locally; self-comparison 0 differences |
+| `835a726271` | `dotnet test -p:GeneratePackageOnBuild=false` so tests stop re-packing the feed | hosted run 51595246033: compare-unsigned success |
+
+Hosted outcome at `835a726271`: ledger, Windows A, Windows B, Ubuntu success; compare-unsigned success (first on this branch); both macOS jobs cancelled before acquiring a runner (NOT TESTED, unchanged). Decision stays BLOCKED on L06, L12, L13 (macOS), L14, L16 and M01; nothing was tagged, released or merged.

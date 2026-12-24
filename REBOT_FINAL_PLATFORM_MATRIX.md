@@ -36,3 +36,21 @@ Windows x64 local PASS for editor, template_release, generated glue, managed ass
 | compare-unsigned | ubuntu-24.04 | failure | job 159404669851: 10 member differences (root causes and fixes in `REBOT_NATIVE_BUILD_COMPARISON.md`) |
 
 Runs 51571063865 (`c43207308d`, documentation only) show the same pattern. macOS remains NOT TESTED: no macOS job has executed in any run of this branch; this is runner capacity, not a build failure, and it is not evidence either way. Windows x64 and Linux x86-64 builds PASS at `74330a64be`; the gear/rack and reproducibility commits (`e8fb472e3f`, `4400ae6683`) have not been through the hosted matrix yet at the time of writing.
+
+## Hosted run 51584948293 — source `a4f7479be9` (gear/rack, reproducibility fixes, audit)
+
+| Job | Runner | Conclusion | Evidence |
+|---|---|---|---|
+| ledger (now includes `rebot_scene_ids.py check`) | ubuntu-24.04 | success | job 159435934445 |
+| windows-physics (A) | windows-2025-vs2026, image 20261213.340.1 | success | job 159436112933: PhysX 17-fixture suite, `run.py`, Relay export, packages |
+| windows-physics (B) | same image | success | job 159436112800 |
+| desktop-smoke ubuntu-24.04 x86_64 | ubuntu-24.04 | success | job 159436112859 |
+| desktop-smoke macos-15 arm64 | macos-15 | cancelled | job 159436112962: runner never acquired |
+| desktop-smoke macos-15-intel x86_64 | macos-15-intel | cancelled | job 159436112989: runner never acquired |
+| compare-unsigned | ubuntu-24.04 | failure | job 159456904012: 5 member differences (down from 10), cause found afterwards: `dotnet test` re-packing two packages; fixed at `835a726271` |
+
+Later pushes (`b24aec39aa` stepping controls, `66e90451b0` break limits, `2711cb2bb1` nested SBOM records, `835a726271` test re-pack fix) each triggered a run; their conclusions are recorded below as they complete. macOS remains NOT TESTED on every run of this branch.
+
+## Hosted run 51595246033 — source `835a726271`
+
+ledger success (159470218561); windows-physics A success (159470415636) and B success (159470415743), each with the 19-fixture PhysX suite, `run.py`, Relay export and packaging; desktop-smoke ubuntu-24.04 success (159470415809); macos-15 arm64 cancelled (159470415661) and macos-15-intel cancelled (159470415671) before any step ran; compare-unsigned success (159491422866, 0 differences). Windows x64: PASS. Linux x86-64: PASS (build + Relay verification). macOS: NOT TESTED.
