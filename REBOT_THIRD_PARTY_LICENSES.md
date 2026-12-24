@@ -15,3 +15,7 @@ Archive snapshot REBOT_SBOM.cdx.json covers 361 file occurrences and 22 library 
 ## Final-stage Windows packaging restriction
 
 The earlier private ZIPs are quarantined. In both Microsoft.VisualStudio.Interop 17.8.37221 and envdte 17.8.37221, the actual LICENSE.txt limits use to the specified Visual Studio products and restricts combining the software with applications for others. No alternative grant was established. Exclude both DLLs and the optional automation launcher, including its dependency and runtime manifests. The editor keeps its other external editor options and detects the bridge only in builds where present. The release verifier rejects legacy files and dependency references. The third-party notices include the vendor texts from JetBrains.Lifetimes/RdFramework 2024.3.0, Newtonsoft.Json 13.0.1 and Microsoft.VisualStudio.SolutionPersistence 1.0.52. That is not blanket clearance for the remaining editor tooling or native link inputs. Preserve the earlier report as historical evidence only.
+
+## PhysX link and telemetry audit
+
+The fixed and distance constraints use the already linked PhysXExtensions. No change to the six static inputs. Checked the upstream tag and normalized 5.7.0 license text against THIRD_PARTY_NOTICES.txt. Build macros disable PVD and OmniPVD instrumentation despite the static PvdSDK dependency. No CUDA, Blast, GPU binary or external debugger is added or approved. A source grant does not establish clearance for separately packaged software.

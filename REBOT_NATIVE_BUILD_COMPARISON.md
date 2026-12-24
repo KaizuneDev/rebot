@@ -16,3 +16,62 @@ evidence-B Rebot-SDK-1.0.0-dev.8.zip 59d0fb88c2bc2c3d436754ff0f3319e92c2dadc91f6
 All four archive pairs differ. No installer was produced. The original diff step stopped on unequal member maps. No reliable per-byte attribution yet: neither PE timestamps nor nested NuGet metadata can be asserted as the sole cause. The evidence endpoint returned only the first annotations. No raw binary was uploaded. Do not normalize away discrepancies. The new comparison retains the complete per-member and per-archive delta and exits nonzero on any difference. Tested with equal inputs and a single deliberate member-hash mismatch; returned 0 and 1 respectively.
 
 Original recipe: windows-2025-vs2026; Python 3.14.0, SCons 4.11.1, dotnet setup 10.0.100, pinned PhysX 176bc52d9605cedf79a5631ca42a42716f5f6d9d. `misc/scripts/build_physx.ps1`, then `scons platform=windows arch=x86_64 module_mono_enabled=yes optimize=none debug_symbols=no d3d12=no angle=no accesskit=no scu_build=yes scu_limit=8 -j4 target=<editor|template_release>`, generate glue, build assemblies, verify_relay --physx --export-to, package_rebot_preview. Runner image/compiler patch and resolved SDK were not fully pinned. New run 51548870070 at `cab7ac004c610a922ca806a65de451d3ba39d64c` adds /Brepro and records selected image details. It predates later interop exclusions. No successful clean full comparison of a distributable revision. See https://reproducible-builds.org/docs/getting-started/ .
+
+## Hosted follow-up — FAIL
+
+[51552154949](https://github.com/KaizuneDev/rebot/actions/runs/51552154949), revision `ea825173855ba3bf31917d04fd9be15526dbab51`, independent A and B jobs 159326781867 and 159326781732 succeeded. Job 159342846694 still failed. The comparator reported ten differing member paths, not eighteen. The four NuGet packages occur twice, in the editor feed and standalone SDK. Two more differences are the Relay resource pack and dependency manifest. The runtime ZIP was not listed among changed archives. Findings apply only to this run. Each side reported 384 file records. No discarded mismatches or rewritten ZIPs.
+
+Local editor feed ZIP entries use wall-clock dates (e.g. 2026-12-24 11:28:12 on the first Engine package entry). That is one concrete nondeterminism risk, not proof that only timestamps changed on CI. Obtain the full paired unsigned payloads to separate package content, compression, generated metadata and managed dependency digests. No complete member-level explanation of the original 18 or independent reproducibility claim. New pair requested in run 51566221931. Machine-readable transcription of the check annotations (only the hash pairs actually exposed):
+
+```json
+{
+  "run": 51552154949,
+  "revision": "ea825173855ba3bf31917d04fd9be15526dbab51",
+  "job": 159342846694,
+  "status": "FAIL",
+  "changed_members": [
+    "Rebot-Editor-win64-1.0.0-dev.8.zip/bin/GodotSharp/Tools/nupkgs/Rebot.Editor.1.0.0-dev.8.nupkg",
+    "Rebot-Editor-win64-1.0.0-dev.8.zip/bin/GodotSharp/Tools/nupkgs/Rebot.Engine.1.0.0-dev.8.nupkg",
+    "Rebot-Editor-win64-1.0.0-dev.8.zip/bin/GodotSharp/Tools/nupkgs/Rebot.Generators.1.0.0-dev.8.nupkg",
+    "Rebot-Editor-win64-1.0.0-dev.8.zip/bin/GodotSharp/Tools/nupkgs/Rebot.SDK.1.0.0-dev.8.nupkg",
+    "Rebot-Relay-win64-1.0.0-dev.8.zip/Relay.pck",
+    "Rebot-Relay-win64-1.0.0-dev.8.zip/data_Relay_windows_x86_64/Relay.deps.json",
+    "Rebot-SDK-1.0.0-dev.8.zip/Rebot.Editor.1.0.0-dev.8.nupkg",
+    "Rebot-SDK-1.0.0-dev.8.zip/Rebot.Engine.1.0.0-dev.8.nupkg",
+    "Rebot-SDK-1.0.0-dev.8.zip/Rebot.Generators.1.0.0-dev.8.nupkg",
+    "Rebot-SDK-1.0.0-dev.8.zip/Rebot.SDK.1.0.0-dev.8.nupkg"
+  ],
+  "published_hash_pairs_only": [
+    {
+      "A": "23f70618acaf5288bfa8c7dbd3acf2cf7491f143dcab1e13e09fe8019e3c21ba",
+      "B": "4b2c735bb675725b03929b7074a26ee3c8c883d75bf447edbb353af0f598b921",
+      "category": "member",
+      "name": "Rebot-Editor-win64-1.0.0-dev.8.zip/bin/GodotSharp/Tools/nupkgs/Rebot.Engine.1.0.0-dev.8.nupkg"
+    },
+    {
+      "A": "77a1f8160620396238675bf1f3e7c915e986acb3784f75f0916f98a1052ccdac",
+      "B": "3b406b65ac4d243e2216c63901754b372d9bc5b9b64486a180146ad7fdc922f7",
+      "category": "member",
+      "name": "Rebot-Editor-win64-1.0.0-dev.8.zip/bin/GodotSharp/Tools/nupkgs/Rebot.Editor.1.0.0-dev.8.nupkg"
+    },
+    {
+      "A": "1fe80d5f89d3989d7c6c184c6e1395af50f1f6830ae73fc2a7b4b4cf88b2a658",
+      "B": "4fd52cb7caf8a7a2a7b4c8b0dca8c72e2f58b0e5e3e61af0525d6a9ab4f45cc8",
+      "category": "archive",
+      "name": "Rebot-SDK-1.0.0-dev.8.zip"
+    },
+    {
+      "A": "5e0c10373260dd412e610afcc918eb9052d12bf31f3648009a93bf0bfd78a3f6",
+      "B": "0804e77d655d43bec63a716ce93621d60ac98f97abd7b100c55379b10d959e9b",
+      "category": "archive",
+      "name": "Rebot-Relay-win64-1.0.0-dev.8.zip"
+    },
+    {
+      "A": "ed46b9a6070e39ad4031219282895e0edc382aeee80bde8d029db941b26fcd9a",
+      "B": "b2371b278a8db2b4cc6336b329ddcb456f8fbcdde810812639ce7dc441578252",
+      "category": "archive",
+      "name": "Rebot-Editor-win64-1.0.0-dev.8.zip"
+    }
+  ]
+}
+```

@@ -4,13 +4,13 @@ Branch feature/production-tools. Baseline `dd0b46045fb11088e264677be2e55e2f4be51
 
 | Release requirement | Final status | Evidence |
 |---|---|---|
-| PhysX joint compatibility | FAIL | Native D6 drive, reversal and spring regression passed. Distance and breakable constraints excluded. |
+| PhysX joint compatibility | FAIL | Native D6 drive, reversal and spring regression passed. Superseded by the native distance and fixed break tests below; general joint parity still incomplete. |
 | Collision exceptions | PASS | Runtime body-pair suppression, restoration, trigger isolation and disabled child on three backends. No persistent arbitrary RID claim. |
 | Custom inertia | PASS | Principal moments and center round-trip, mass update and automatic compound cases. Arbitrary off-diagonal editing excluded. |
 | CCD stress tests | PASS | 384/384 contacts, no observed tunneling or invalid states in fixture. |
-| Physics debugging | FAIL | Existing trace/contact buffer; full requested overlays absent. |
+| Physics debugging | FAIL | Relay dock and native samples passed; live UI, complete visualization and controls not accepted. |
 | Unsupported-space handling | PASS | Tested unsupported plane, whole-space fallback, restored native contacts. Not exhaustive fault injection. |
-| Linux hosted failure resolved | BLOCKED | Missing callable_mp declaration addressed; no final passing run yet. |
+| Linux hosted failure resolved | PASS | Original compile/smoke failure resolved in Ubuntu jobs 159315871960 and 159326781901. Not Linux PhysX certification. |
 | Windows hosted CI | BLOCKED | Baseline Windows jobs passed. Changed release inputs not certified. |
 | Linux hosted CI | BLOCKED | Historical build failed; source-fix run outstanding. |
 | macOS hosted CI | BLOCKED | Both jobs cancelled without assigned runner. |
@@ -33,3 +33,16 @@ Branch feature/production-tools. Baseline `dd0b46045fb11088e264677be2e55e2f4be51
 Evidence: REBOT_FINAL_STAGE_AUDIT.md, REBOT_PHYSX_FINAL_ACCEPTANCE.md, REBOT_FINAL_PLATFORM_MATRIX.md, REBOT_NATIVE_BUILD_COMPARISON.md, REBOT_FINAL_DEPENDENCY_INVENTORY.md, REBOT_FINAL_REDISTRIBUTION_CLEARANCE.md, REBOT_SIGNING_AND_PROVENANCE_REPORT.md, REBOT_CLEAN_MACHINE_QA_REPORT.md and REBOT_RC_INDEPENDENT_ACCEPTANCE.md. Local diagnostics: bin/final-stage-x77mr5_y. Private binaries: bin/RebotFinalStageQA. Check the current head on [GitHub Actions](https://github.com/KaizuneDev/rebot/actions/workflows/rebot-validation.yml) before re-evaluating. The earlier manifest, root checksums and CycloneDX document are historical, not the new QA set.
 
 The earlier report is retained in Git at `dd0b46045fb11088e264677be2e55e2f4be51beb`.
+
+## Physics follow-up — `afa47cc6286c12009f713807c2a66a029a20b29c`
+
+Verified remote push; see REBOT_NVIDIA_PHYSX_ADVANCED_INTEGRATION.md. Historical results above do not certify this build. No release authorization.
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Distance/fixed behavior and break/repair | PASS | Serialized link_roundtrip, 290 ticks, two break events. |
+| Windows local native, managed, editor, export | PASS | 16 scene runs and Relay verification exited 0, including dock registration, Vulkan visibility, native contacts and exported game. |
+| GPU simulation | BLOCKED | CPU-only SDK; explicit GPU request warning tested. |
+| Full debugger and constraints | FAIL | No general joint break parity, gears, remote overlay acceptance or step controls. |
+| Hosted build matrix and fresh independent comparison | BLOCKED | Workflow 51566221931 started; previous run 51552154949 still had ten member differences. |
+| Redistribution and publication | BLOCKED | Private scan 447 records; 460 SPDX file entries. No exact digest approval, signature or RC. |

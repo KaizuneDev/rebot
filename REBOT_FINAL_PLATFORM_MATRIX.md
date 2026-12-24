@@ -12,3 +12,9 @@ Historical job results: [51461439724](https://github.com/KaizuneDev/rebot/action
 | Apple Intel | BLOCKED | NOT TESTED | NOT TESTED | NOT TESTED | 159315871952 cancelled without runner assignment. |
 
 Linux baseline job 159027726243 failed at project_hub.cpp:159/310/315/348 and hub_downloads.h:153/259. GCC reported callable_mp undeclared; only SCU builds obtained the macro transitively. Added direct includes in both translation units at 4a7ec19c73. No test or subsystem disabled. Compiler annotations were available; the private log endpoint returned HTTP 403. The corrected source must finish a complete Linux build to close the gate. Windows-only MSVC PhysX integration does not provide Linux or Apple PhysX. Non-Windows jobs are native/managed smoke tests, not complete Vulkan/audio, notarization or independent platform export certification.
+
+## Follow-up for PhysX links
+
+* PASS — historical Ubuntu compile/smoke failure resolved: corrections passed jobs 159315871960 and 159326781901. Windows A/B passed jobs 159326781867 and 159326781732 on `ea825173855ba3bf31917d04fd9be15526dbab51`. Comparison still FAIL. Both Apple jobs 159326781820 and 159326781824 cancelled. No Linux/Apple PhysX binary or native runtime validation inferred.
+* PASS — local incremental Windows x64 MSVC 14.5 / Windows SDK 10.0.28000.0 editor, release template, regenerated managed glue, assemblies and exported Relay on the changes committed as `afa47cc6286c12009f713807c2a66a029a20b29c`. The binaries embed the checkout's parent revision because validation preceded commit.
+* BLOCKED — [new workflow](https://github.com/KaizuneDev/rebot/actions/runs/51566221931), snapshot after push: ledger 159373401956 succeeded, Windows A 159373656000 / B 159373655560 and Ubuntu 159373655782 running, macOS ARM 159373655817 and Intel 159373655827 queued. Do not inherit a green result from the previous source.

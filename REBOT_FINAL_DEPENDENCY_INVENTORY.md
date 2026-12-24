@@ -24,3 +24,14 @@ c9d6e589bcc2a274978b266a557ad7d5b56317eeb7fe398d0f7c8279e105ec2f  Rebot-SDK-1.0.
 | [NuGet.Frameworks 6.12.1](https://www.nuget.org/packages/NuGet.Frameworks/6.12.1) | Apache-2.0 |
 
 Local Rebot.Engine, Rebot.SDK, Rebot.Generators and Rebot.Editor are development 1.0.0-dev.8 packages. Microsoft.NETCore.App.Runtime.win-x64 10.0.16 accompanies Relay with its matching LICENSE.TXT and THIRD-PARTY-NOTICES.TXT. Internal tools and the Relay assembly are local products; source snapshots, editor assets and embedded SDK members are separately enumerated, not independently licensed by this report.
+
+## Link integration QA snapshot (supersedes previous local archive hashes)
+
+Private `physx-advanced-qdcbomfe/qa` in bin. Engineering source `afa47cc6286c12009f713807c2a66a029a20b29c`, parent hash embedded during precommit test, notice updates applied at packaging. Four archive SHA256 and CRC checks passed. Root SPDX now enumerates 460 file entries and four packages, SHA256 `856dd780095c47919139d10cf1d9f2137ca4d6da05a5b284cc1166828632ea53`. Machine-generated file identities, not rights determinations. No new SDK library or proprietary binary dependency. Original SPDX retained in Git history.
+
+```text
+ff6f78ee0b80c607f15621265e9de6700392e614d1c7a840f7e41dbf029b2ff3  Rebot-Editor-win64-1.0.0-dev.8.zip
+4fada3cac1dea81b283e841cb34c3715fee15c00de7174d63654f5601f6c6be6  Rebot-Relay-win64-1.0.0-dev.8.zip
+61b40f85421d3bd265243e7e7cb96a4e48bccec55efcac0a30c915cb35309fd1  Rebot-Runtime-win64-1.0.0-dev.8.zip
+524ece4e4a70376962fe0f3f88517d0f100d28ed6e6483c5fc2a729f0602c3a1  Rebot-SDK-1.0.0-dev.8.zip
+```

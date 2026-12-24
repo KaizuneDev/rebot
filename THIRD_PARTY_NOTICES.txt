@@ -532,3 +532,6 @@ For the Windows editor also retain all original notice files in the
 managed-notices directory. These include the notices for JetBrains.Lifetimes,
 JetBrains.RdFramework, Roslyn, Newtonsoft.Json and Visual Studio SolutionPersistence.
 The optional Visual Studio automation components are not distributed here.
+
+PhysXLink3D uses the fixed and distance joint APIs of the above PhysX 5.7.0
+CPU SDK. No additional NVIDIA application, tool, CUDA or GPU library included.
